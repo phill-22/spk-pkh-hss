@@ -35,9 +35,9 @@ CREATE TABLE `users` (
 
 -- Insert default admin (password: admin123)
 INSERT INTO `users` (`username`, `password`, `nama_lengkap`, `role`) VALUES
-('admin', 'admin', 'Administrator Utama', 'admin'),
-('petugas1', 'petugas1', 'Petugas Lapangan', 'petugas'),
-('pimpinan', '', 'Kepala Seksi', 'pimpinan');
+('admin', '$2y$10$6ml8c.SINsa3IwdsTjO0sOiqcw30CMICYKff95qAoITLafJ45VNqK', 'Administrator Utama', 'admin'),
+('petugas1', '$2y$10$6ml8c.SINsa3IwdsTjO0sOiqcw30CMICYKff95qAoITLafJ45VNqK', 'Petugas Lapangan', 'petugas'),
+('pimpinan', '$2y$10$6ml8c.SINsa3IwdsTjO0sOiqcw30CMICYKff95qAoITLafJ45VNqK', 'Kepala Seksi', 'pimpinan');
 
 -- --------------------------------------------------------
 

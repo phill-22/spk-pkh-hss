@@ -6,7 +6,7 @@ date_default_timezone_set('Asia/Makassar'); // Waktu Indonesia Tengah (sesuai HS
 // Konstanta Aplikasi
 define('APP_NAME', 'SPK Penentuan PKH');
 define('APP_VERSION', '1.0.0');
-define('BASE_URL', 'http://localhost/spk-pkh'); // Sesuaikan dengan URL local Anda
+define('BASE_URL', 'http://localhost:8080/spk-pkh-hss');
 
 // Konfigurasi Upload
 define('UPLOAD_DIR', __DIR__ . '/../uploads/rumah/');

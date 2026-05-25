@@ -5,17 +5,12 @@ $auth->checkAccess(['admin']);
 
 $db = Database::getInstance();
 
-// Handle Delete
-if (isset($_POST['delete_id'])) {
-    $id = $_POST['delete_id'];
-    // Prevent deleting self
-    if ($id != $_SESSION['user_id']) {
-        $db->query("DELETE FROM users WHERE id = ?", [$id]);
-        $auth->logActivity($_SESSION['user_id'], 'DELETE_USER', "Menghapus user ID: $id");
-        $msg = "Pengguna berhasil dihapus.";
-    } else {
-        $error = "Anda tidak dapat menghapus akun Anda sendiri.";
-    }
+// Handle messages from URL
+if (isset($_GET['msg']) && $_GET['msg'] === 'deleted') {
+    $msg = "Pengguna berhasil dihapus.";
+}
+if (isset($_GET['error']) && $_GET['error'] === 'self_delete') {
+    $error = "Anda tidak dapat menghapus akun Anda sendiri.";
 }
 
 $users = $db->query("SELECT * FROM users ORDER BY created_at DESC")->fetchAll();
@@ -24,7 +19,7 @@ $users = $db->query("SELECT * FROM users ORDER BY created_at DESC")->fetchAll();
 <div class="card">
     <div class="card-header">
         <h3 class="card-title">Manajemen Pengguna</h3>
-        <a href="form.php" class="btn btn-primary"><i class="fas fa-plus"></i> Tambah Pengguna</a>
+        <a href="create.php" class="btn btn-primary"><i class="fas fa-plus"></i> Tambah Pengguna</a>
     </div>
     <div class="card-body">
         <?php if (isset($msg)): ?>
@@ -59,11 +54,11 @@ $users = $db->query("SELECT * FROM users ORDER BY created_at DESC")->fetchAll();
                         </td>
                         <td><?= date('d M Y H:i', strtotime($u['created_at'])) ?></td>
                         <td>
-                            <a href="form.php?id=<?= $u['id'] ?>" class="btn btn-sm btn-warning"><i class="fas fa-edit"></i> Edit</a>
+                            <a href="edit.php?id=<?= $u['id'] ?>" class="btn btn-sm btn-warning"><i class="fas fa-edit"></i> Edit</a>
                             <?php if ($u['id'] != $_SESSION['user_id']): ?>
-                            <form action="" method="POST" class="delete-form" style="display:inline;">
-                                <input type="hidden" name="delete_id" value="<?= $u['id'] ?>">
-                                <button type="submit" class="btn btn-sm btn-danger"><i class="fas fa-trash"></i> Hapus</button>
+                            <form action="delete.php" method="POST" class="delete-form" style="display:inline;">
+                                <input type="hidden" name="id" value="<?= $u['id'] ?>">
+                                <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('Yakin ingin menghapus pengguna ini?');"><i class="fas fa-trash"></i> Hapus</button>
                             </form>
                             <?php endif; ?>
                         </td>
