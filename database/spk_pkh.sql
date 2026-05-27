@@ -71,7 +71,7 @@ CREATE TABLE `kriteria` (
   `tipe` enum('benefit','cost') NOT NULL,
   `ranking` int(11) NOT NULL,
   `bobot` decimal(10,6) DEFAULT NULL,
-  `sumber` enum('manual','cv') DEFAULT 'manual',
+  `tipe_input` enum('teks','angka','rupiah') DEFAULT 'angka',
   `keterangan` text DEFAULT NULL,
   `status` enum('aktif','nonaktif') DEFAULT 'aktif',
   `created_at` timestamp NULL DEFAULT current_timestamp(),
@@ -81,13 +81,13 @@ CREATE TABLE `kriteria` (
 
 -- Insert default criteria (ROC weights computed out-of-band for n=6)
 -- W1=0.4083, W2=0.2417, W3=0.1583, W4=0.1028, W5=0.0611, W6=0.0278
-INSERT INTO `kriteria` (`kode`, `nama`, `tipe`, `ranking`, `bobot`, `sumber`, `keterangan`) VALUES
-('C1', 'Penghasilan', 'cost', 1, 0.408333, 'manual', 'Penghasilan bulanan keluarga (semakin kecil semakin baik)'),
-('C2', 'Kondisi Rumah', 'benefit', 2, 0.241667, 'cv', 'Kondisi fisik rumah dari deteksi AI'),
-('C3', 'Jumlah Tanggungan', 'benefit', 3, 0.158333, 'manual', 'Jumlah tanggungan anak/lansia (semakin banyak semakin baik)'),
-('C4', 'Material Dinding', 'cost', 4, 0.102778, 'cv', 'Jenis material dinding (semakin jelek semakin baik / cost model)'),
-('C5', 'Material Lantai', 'cost', 5, 0.061111, 'cv', 'Jenis material lantai (semakin jelek semakin baik / cost model)'),
-('C6', 'Status Pekerjaan', 'cost', 6, 0.027778, 'manual', 'Tingkat kemapanan pekerjaan kepala keluarga');
+INSERT INTO `kriteria` (`kode`, `nama`, `tipe`, `ranking`, `bobot`, `tipe_input`, `keterangan`) VALUES
+('C1', 'Penghasilan', 'cost', 1, 0.408333, 'rupiah', 'Penghasilan bulanan keluarga (semakin kecil semakin baik)'),
+('C2', 'Kondisi Rumah', 'benefit', 2, 0.241667, 'teks', 'Kondisi fisik rumah (dinilai manual)'),
+('C3', 'Jumlah Tanggungan', 'benefit', 3, 0.158333, 'angka', 'Jumlah tanggungan anak/lansia (semakin banyak semakin baik)'),
+('C4', 'Material Dinding', 'cost', 4, 0.102778, 'teks', 'Jenis material dinding (semakin jelek semakin baik / cost model)'),
+('C5', 'Material Lantai', 'cost', 5, 0.061111, 'teks', 'Jenis material lantai (semakin jelek semakin baik / cost model)'),
+('C6', 'Status Pekerjaan', 'cost', 6, 0.027778, 'teks', 'Tingkat kemapanan pekerjaan kepala keluarga');
 
 -- --------------------------------------------------------
 
@@ -156,12 +156,31 @@ CREATE TABLE `hasil_cv` (
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `sub_kriteria`
+--
+CREATE TABLE `sub_kriteria` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `kriteria_id` int(11) NOT NULL,
+  `tipe_aturan` enum('range','teks') NOT NULL,
+  `batas_bawah` decimal(10,2) DEFAULT NULL,
+  `batas_atas` decimal(10,2) DEFAULT NULL,
+  `teks` varchar(100) DEFAULT NULL,
+  `nilai` float NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `kriteria_id` (`kriteria_id`),
+  FOREIGN KEY (`kriteria_id`) REFERENCES `kriteria` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `nilai_alternatif`
 --
 CREATE TABLE `nilai_alternatif` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `alternatif_id` int(11) NOT NULL,
   `kriteria_id` int(11) NOT NULL,
+  `raw_data` varchar(255) DEFAULT NULL,
   `nilai` float NOT NULL,
   `sumber_nilai` enum('manual','cv') DEFAULT 'manual',
   PRIMARY KEY (`id`),

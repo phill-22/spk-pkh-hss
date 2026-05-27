@@ -513,3 +513,67 @@ a:hover { color: var(--primary-dark); }
 }
 .widget-info h4 { margin-bottom: 5px; color: var(--text-muted); font-size: 14px; font-weight: 500; }
 .widget-info h2 { color: var(--text-dark); font-size: 28px; font-weight: 700; margin: 0; }
+
+/* --- PAGE HEADER --- */
+.page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; }
+.page-title { font-size: 24px; font-weight: 700; color: var(--text-dark); margin: 0; display: flex; align-items: center; gap: 10px; }
+.page-subtitle { color: var(--text-muted); margin: 5px 0 0 0; font-size: 14px; }
+.page-actions { display: flex; gap: 10px; }
+
+/* --- FORMS ROW --- */
+.form-row { display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 15px; }
+.form-row .form-group { margin-bottom: 0; }
+.form-hint { display: block; font-size: 12px; color: var(--text-muted); margin-top: 5px; }
+.form-actions { margin-top: 25px; padding-top: 20px; border-top: 1px solid var(--border); display: flex; gap: 10px; }
+.required { color: var(--danger); }
+
+/* --- BADGES EXTRA --- */
+.badge-xs { padding: 4px 8px; font-size: 10px; }
+.badge-info-custom { background-color: #E0F2FE; color: #0284C7; }
+.badge-periode { background-color: #F3E8FF; color: #7E22CE; }
+.badge-tipe-benefit { background-color: #D1FAE5; color: #059669; }
+.badge-tipe-cost { background-color: #FFE4E6; color: #E11D48; }
+.badge-sumber-manual { background-color: #F1F5F9; color: #475569; }
+.badge-sumber-cv { background-color: #F3E8FF; color: #7E22CE; }
+.badge-status-aktif { background-color: #DCFCE7; color: #166534; }
+.badge-status-nonaktif { background-color: #FEE2E2; color: #991B1B; }
+.badge-status-selesai { background-color: #DBEAFE; color: #1E40AF; }
+.badge-status-arsip { background-color: #F3F4F6; color: #374151; }
+
+/* --- ROC BARS --- */
+.roc-weight-bars { display: flex; flex-direction: column; gap: 15px; }
+.weight-bar-item { width: 100%; }
+.weight-bar-label { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 5px; font-weight: 500; }
+.weight-bar-kode { font-weight: 700; color: var(--primary-dark); width: 40px; }
+.weight-bar-nama { flex: 1; color: var(--text-dark); }
+.weight-bar-value { color: var(--text-muted); font-weight: 600; }
+.weight-bar-track { height: 10px; background-color: var(--border); border-radius: 10px; overflow: hidden; }
+.weight-bar-fill { height: 100%; background: linear-gradient(90deg, var(--primary), var(--primary-light)); border-radius: 10px; transition: width 0.5s ease-out; }
+
+/* --- DRAG DROP RANKING --- */
+.ranking-list { display: flex; flex-direction: column; gap: 10px; }
+.ranking-item { display: flex; align-items: center; padding: 15px; background: white; border: 1px solid var(--border); border-radius: var(--border-radius-sm); transition: all 0.2s ease; cursor: grab; }
+.ranking-item:hover { box-shadow: var(--shadow-sm); border-color: var(--primary-light); }
+.ranking-item.dragging { opacity: 0.5; cursor: grabbing; box-shadow: var(--shadow-lg); transform: scale(1.02); z-index: 10; border-color: var(--primary); }
+.ranking-drag-handle { color: #CBD5E1; font-size: 18px; padding-right: 15px; cursor: grab; }
+.ranking-item:hover .ranking-drag-handle { color: var(--text-muted); }
+.ranking-number { width: 40px; text-align: center; font-size: 18px; font-weight: 700; color: var(--primary); }
+.ranking-info { flex: 1; }
+.ranking-weight { font-weight: 700; font-size: 16px; color: var(--text-dark); background: var(--bg-main); padding: 5px 12px; border-radius: 20px; }
+
+/* --- ROC FORMULA STEPS --- */
+.formula-box { background: var(--primary-pale); border: 1px dashed var(--primary-light); padding: 15px; border-radius: var(--border-radius-sm); margin-bottom: 20px; text-align: center; }
+.formula-title { font-weight: 600; color: var(--primary-dark); margin: 0 0 5px 0; }
+.formula-code { display: inline-block; background: white; padding: 5px 10px; border-radius: 4px; font-weight: 600; color: var(--text-dark); border: 1px solid var(--border); }
+.roc-steps { display: flex; flex-direction: column; gap: 10px; }
+.roc-step-item { background: white; border: 1px solid var(--border); padding: 12px 15px; border-radius: var(--border-radius-sm); display: flex; flex-direction: column; gap: 5px; }
+.roc-step-header { font-size: 13px; font-weight: 600; color: var(--text-muted); border-bottom: 1px solid var(--border); padding-bottom: 5px; }
+.roc-step-formula { font-size: 13px; color: var(--text-dark); background: #F8FAFC; padding: 5px; border-radius: 4px; overflow-x: auto; white-space: nowrap; }
+.roc-step-result { text-align: right; font-size: 14px; }
+.roc-total { margin-top: 15px; padding-top: 15px; border-top: 2px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-size: 16px; }
+
+/* --- UI HELPERS --- */
+.alert-info-custom { background-color: #E0F2FE; color: #0369A1; border: 1px solid #BAE6FD; }
+.text-link { color: var(--primary); font-weight: 600; text-decoration: none; }
+.text-link:hover { text-decoration: underline; color: var(--primary-dark); }
+.text-truncate { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; max-width: 250px; }

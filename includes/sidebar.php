@@ -19,11 +19,98 @@ $current_dir = basename(dirname($_SERVER['PHP_SELF']));
         <?php if ($role == 'admin'): ?>
         <li>
             <a href="<?= base_url('pages/users/index.php') ?>" class="<?= $current_dir == 'users' ? 'active' : '' ?>">
-                <i class="fas fa-users"></i> <span class="menu-text">Manajemen Pengguna</span>
+                <i class="fas fa-users-cog"></i> <span class="menu-text">Manajemen Pengguna</span>
             </a>
         </li>
         <?php endif; ?>
+
+        <?php if (in_array($role, ['admin', 'petugas'])): ?>
+        <li class="sidebar-section">
+            <span class="menu-text sidebar-section-text">DATA MASTER</span>
+        </li>
         
-        <!-- Tambahkan menu-menu lain untuk Hari 2 dst. di sini nanti -->
+        <li>
+            <a href="<?= base_url('pages/kriteria/index.php') ?>" class="<?= ($current_dir == 'kriteria' && $current_page != 'pengaturan_nilai.php') ? 'active' : '' ?>">
+                <i class="fas fa-sliders-h"></i> <span class="menu-text">Kriteria & Bobot ROC</span>
+            </a>
+        </li>
+
+        <?php if ($role == 'admin'): ?>
+        <li>
+            <a href="<?= base_url('pages/kriteria/pengaturan_nilai.php') ?>" class="<?= $current_page == 'pengaturan_nilai.php' ? 'active' : '' ?>">
+                <i class="fas fa-cogs"></i> <span class="menu-text">Pengaturan Penilaian</span>
+            </a>
+        </li>
+        <?php endif; ?>
+
+        <li>
+            <a href="<?= base_url('pages/periode/index.php') ?>" class="<?= $current_dir == 'periode' ? 'active' : '' ?>">
+                <i class="fas fa-calendar-alt"></i> <span class="menu-text">Periode Penilaian</span>
+            </a>
+        </li>
+        
+        <li>
+            <a href="<?= base_url('pages/alternatif/index.php') ?>" class="<?= $current_dir == 'alternatif' ? 'active' : '' ?>">
+                <i class="fas fa-user-friends"></i> <span class="menu-text">Calon Penerima</span>
+            </a>
+        </li>
+
+        <li class="sidebar-section">
+            <span class="menu-text sidebar-section-text">TRANSAKSI & PERHITUNGAN</span>
+        </li>
+
+        <li>
+            <a href="<?= base_url('pages/nilai/index.php') ?>" class="<?= ($current_dir == 'nilai' && $current_page == 'index.php') ? 'active' : '' ?>">
+                <i class="fas fa-edit"></i> <span class="menu-text">Input Nilai Alternatif</span>
+            </a>
+        </li>
+
+        <li>
+            <a href="<?= base_url('pages/nilai/hasil.php') ?>" class="<?= ($current_dir == 'nilai' && $current_page == 'hasil.php') ? 'active' : '' ?>">
+                <i class="fas fa-eye"></i> <span class="menu-text">Lihat Hasil Proses Nilai</span>
+            </a>
+        </li>
+
+        <li>
+            <a href="<?= base_url('pages/perhitungan/saw.php') ?>" class="<?= ($current_dir == 'perhitungan' && basename($_SERVER['PHP_SELF']) == 'saw.php') ? 'active' : '' ?>">
+                <i class="fas fa-calculator"></i> <span class="menu-text">Perhitungan SAW</span>
+            </a>
+        </li>
+
+        <li>
+            <a href="<?= base_url('pages/perhitungan/vikor.php') ?>" class="<?= ($current_dir == 'perhitungan' && basename($_SERVER['PHP_SELF']) == 'vikor.php') ? 'active' : '' ?>">
+                <i class="fas fa-square-root-alt"></i> <span class="menu-text">Perhitungan VIKOR</span>
+            </a>
+        </li>
+
+        <li>
+            <a href="<?= base_url('pages/perhitungan/perbandingan.php') ?>" class="<?= ($current_dir == 'perhitungan' && basename($_SERVER['PHP_SELF']) == 'perbandingan.php') ? 'active' : '' ?>">
+                <i class="fas fa-balance-scale"></i> <span class="menu-text">Perbandingan Hasil</span>
+            </a>
+        </li>
+        <?php endif; ?>
+
+        <?php if ($role == 'pimpinan'): ?>
+        <li class="sidebar-section">
+            <span class="menu-text sidebar-section-text">DATA MASTER</span>
+        </li>
+        <li>
+            <a href="<?= base_url('pages/kriteria/index.php') ?>" class="<?= $current_dir == 'kriteria' ? 'active' : '' ?>">
+                <i class="fas fa-sliders-h"></i> <span class="menu-text">Kriteria & Bobot ROC</span>
+            </a>
+        </li>
+        <li>
+            <a href="<?= base_url('pages/periode/index.php') ?>" class="<?= $current_dir == 'periode' ? 'active' : '' ?>">
+                <i class="fas fa-calendar-alt"></i> <span class="menu-text">Periode Penilaian</span>
+            </a>
+        </li>
+        <li>
+            <a href="<?= base_url('pages/alternatif/index.php') ?>" class="<?= $current_dir == 'alternatif' ? 'active' : '' ?>">
+                <i class="fas fa-user-friends"></i> <span class="menu-text">Data Calon Penerima</span>
+            </a>
+        </li>
+        <?php endif; ?>
+
+        <!-- Menu untuk hari berikutnya akan ditambahkan di sini -->
     </ul>
 </aside>

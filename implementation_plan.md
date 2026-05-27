@@ -687,22 +687,26 @@ flowchart TD
 | ✅ `classes/FotoRumah.php` | Upload handler, validasi, resize, thumbnail |
 | ✅ `pages/kriteria/` | Tabel kriteria, form CRUD, drag-and-drop ranking, chart bobot ROC |
 | ✅ `pages/periode/` | Daftar periode, form buat baru, filter |
-| ✅ `pages/alternatif/` | Tabel calon, form input + upload 4 foto, detail, import CSV |
+| ✅ `pages/alternatif/` | Tabel calon, form input (tanpa foto), detail, import CSV |
 
-### Hari 3 — Computer Vision + Input Nilai + SAW + VIKOR
+### Hari 3 — Input Nilai + Rule Engine (Revisi Sub-Kriteria)
+
+> **REVISI TERBARU**: Petugas akan melakukan input data berupa nilai aslinya/mentah (misal teks "Kayu" atau angka "2100000") secara **bebas (teks/angka)**. Sistem yang akan secara otomatis mengonversi data mentah tersebut menjadi skor baku (1, 2, 3, dsb.) berdasarkan aturan yang telah didefinisikan Admin.
 
 | Deliverable | Detail |
 |-------------|--------|
-| ✅ `classes/RoboflowCV.php` | API client, parse response, mapping skor, aggregate, fallback |
-| ✅ `classes/NilaiAlternatif.php` | Matriks input, auto-fill dari CV, validasi kelengkapan |
-| ✅ `classes/SAW.php` | 5 langkah SAW: matriks → normalisasi → terbobot → preferensi → ranking |
-| ✅ `classes/VIKOR.php` | 5 langkah VIKOR: f* f- → S R → Q → ranking → kompromi |
-| ✅ `assets/js/cv-handler.js` | Upload progress, CV process AJAX, result overlay |
-| ✅ `pages/cv/` | Proses deteksi batch/individual, review hasil, koreksi manual |
-| ✅ `pages/nilai/` | Matriks input inline editing |
-| ✅ `pages/perhitungan/` | Step-by-step SAW, VIKOR, ROC, perbandingan side-by-side |
-| ✅ `api/cv_process.php` | AJAX endpoint untuk proses CV |
-| ✅ `api/upload_foto.php` | AJAX endpoint upload foto |
+| ✅ `database/spk_pkh.sql` | 1. Tambah tabel `sub_kriteria` (id, kriteria_id, tipe_aturan (range/teks), batas_bawah, batas_atas, teks, nilai)<br>2. Alter tabel `nilai_alternatif`: tambah kolom `raw_data` VARCHAR(255). |
+| ✅ `classes/SubKriteria.php` | Model CRUD untuk aturan pemetaan tiap kriteria. Dilengkapi fungsi `mapValue($kriteriaId, $rawData)` untuk mengonversi input petugas ke skor baku. |
+| ✅ `pages/kriteria/pengaturan_nilai.php` | Antarmuka Admin untuk mendefinisikan aturan pemetaan tiap kriteria (Aturan Teks vs Aturan Rentang Angka). |
+| ✅ `pages/nilai/index.php` | Form input mentah (teks jadi dropdown untuk validasi, angka/rupiah diketik bebas). |
+| ✅ `classes/NilaiAlternatif.php` | Saat simpan, sistem menerima input, memanggil fungsi `mapValue()`, menyimpan input asli ke `raw_data`, dan skornya ke kolom `nilai`. |
+| ✅ `classes/SAW.php` & `VIKOR.php` | Diperbarui agar membaca array bersarang (raw & nilai) dari kolom `nilai` hasil pemetaan. |
+| ❌ `assets/js/cv-handler.js` | ~~Upload progress, CV process AJAX, result overlay~~ *(Dibatalkan)* |
+| ❌ `pages/cv/` | ~~Proses deteksi batch/individual, review hasil, koreksi manual~~ *(Dibatalkan)* |
+| ✅ `pages/nilai/` | Matriks input inline editing (Tabel & Kartu view) |
+| ✅ `pages/perhitungan/` | Step-by-step SAW, VIKOR, ROC, perbandingan side-by-side (ditambah Kesimpulan) |
+| ❌ `api/cv_process.php` | ~~AJAX endpoint untuk proses CV~~ *(Dibatalkan)* |
+| ❌ `api/upload_foto.php` | ~~AJAX endpoint upload foto~~ *(Dibatalkan)* |
 
 ### Hari 4 — Evaluasi + Verifikasi + Laporan PDF
 
