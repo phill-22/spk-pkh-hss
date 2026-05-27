@@ -110,7 +110,27 @@ $current_dir = basename(dirname($_SERVER['PHP_SELF']));
             </a>
         </li>
         <?php endif; ?>
+        <li class="sidebar-section">
+            <span class="menu-text sidebar-section-text">EVALUASI & KEPUTUSAN</span>
+        </li>
+        
+        <li>
+            <a href="<?= base_url('pages/evaluasi/index.php') ?>" class="<?= $current_dir == 'evaluasi' ? 'active' : '' ?>">
+                <i class="fas fa-chart-line"></i> <span class="menu-text">Evaluasi Akurasi</span>
+            </a>
+        </li>
+        
+        <li>
+            <a href="<?= base_url('pages/verifikasi/index.php') ?>" class="<?= $current_dir == 'verifikasi' ? 'active' : '' ?>">
+                <i class="fas fa-check-double"></i> <span class="menu-text">Verifikasi Kelayakan</span>
+            </a>
+        </li>
+        
+        <li>
+            <a href="<?= base_url('pages/laporan/index.php') ?>" class="<?= $current_dir == 'laporan' ? 'active' : '' ?>">
+                <i class="fas fa-file-pdf"></i> <span class="menu-text">Laporan & Berita Acara</span>
+            </a>
+        </li>
 
-        <!-- Menu untuk hari berikutnya akan ditambahkan di sini -->
     </ul>
 </aside>
