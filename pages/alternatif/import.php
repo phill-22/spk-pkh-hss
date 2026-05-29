@@ -25,7 +25,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['file_csv'])) {
         
         if ($fileExt === 'csv' || strpos($fileType, 'csv') !== false || strpos($fileType, 'text') !== false) {
             $result = $alternatifModel->importCSV($fileTmp, $periodeId);
-            $auth->logActivity($_SESSION['user_id'], 'IMPORT_CSV', "Import {$result['success']} data alternatif via CSV ke Periode $periodeId");
+            $auth->logActivity($_SESSION['user_id'], 'Import Alternatif', "Mengimpor {$result['success']} data alternatif via CSV");
             
             if (empty($result['errors'])) {
                 header("Location: index.php?msg=imported&count={$result['success']}&skipped={$result['skipped']}");

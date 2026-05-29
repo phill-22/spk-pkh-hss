@@ -96,12 +96,103 @@ class Laporan {
 
         return ['disetujui' => $disetujui, 'stats' => $stats];
     }
+    
+    // ==========================================
+    // 8 NEW REPORTS (DATA TRANSAKSI/HASIL)
+    // ==========================================
 
-    /**
-     * Generate HTML for PDF - common header/footer
-     */
+    public function getDataCalonDitolak($periodeId) {
+        return $this->db->query(
+            "SELECT a.nama_kk, a.nik, a.alamat, v.catatan, u.nama_lengkap as verifikator
+             FROM verifikasi v
+             JOIN alternatif a ON v.alternatif_id = a.id
+             LEFT JOIN users u ON v.verified_by = u.id
+             WHERE v.periode_id = ? AND v.status = 'ditolak'
+             ORDER BY a.nama_kk ASC", [$periodeId]
+        )->fetchAll();
+    }
+
+    public function getDataSurveiUlang($periodeId) {
+        return $this->db->query(
+            "SELECT a.nama_kk, a.nik, a.alamat, v.catatan, u.nama_lengkap as verifikator
+             FROM verifikasi v
+             JOIN alternatif a ON v.alternatif_id = a.id
+             LEFT JOIN users u ON v.verified_by = u.id
+             WHERE v.periode_id = ? AND v.status = 'survei_ulang'
+             ORDER BY a.nama_kk ASC", [$periodeId]
+        )->fetchAll();
+    }
+    
+    public function getDataMatriksAwal($periodeId) {
+        $alternatif = $this->db->query("SELECT id, nama_kk, nik FROM alternatif WHERE periode_id = ? ORDER BY nama_kk ASC", [$periodeId])->fetchAll();
+        $kriteria = $this->db->query("SELECT id, kode, nama FROM kriteria WHERE status = 'aktif' ORDER BY ranking ASC")->fetchAll();
+        $nilaiRows = $this->db->query(
+            "SELECT n.alternatif_id, n.kriteria_id, n.nilai 
+             FROM nilai_alternatif n
+             JOIN alternatif a ON n.alternatif_id = a.id
+             WHERE a.periode_id = ?", [$periodeId]
+        )->fetchAll();
+
+        $matriks = [];
+        foreach ($nilaiRows as $r) {
+            $matriks[$r['alternatif_id']][$r['kriteria_id']] = $r['nilai'];
+        }
+        return ['alternatif' => $alternatif, 'kriteria' => $kriteria, 'matriks' => $matriks];
+    }
+
+    public function getDataKomparasi($periodeId) {
+        return $this->db->query(
+            "SELECT a.nama_kk, a.nik, s.ranking as saw_rank, v.ranking as vikor_rank,
+                    ABS(s.ranking - v.ranking) as selisih
+             FROM alternatif a
+             LEFT JOIN hasil_saw s ON a.id = s.alternatif_id AND s.periode_id = a.periode_id
+             LEFT JOIN hasil_vikor v ON a.id = v.alternatif_id AND v.periode_id = a.periode_id
+             WHERE a.periode_id = ?
+             ORDER BY v.ranking ASC", [$periodeId]
+        )->fetchAll();
+    }
+
+    public function getDataSolusiKompromi($periodeId) {
+        return $this->db->query(
+            "SELECT a.nama_kk, a.nik, a.alamat, h.ranking, h.nilai_q, h.nilai_s, h.nilai_r
+             FROM hasil_vikor h
+             JOIN alternatif a ON h.alternatif_id = a.id
+             WHERE h.periode_id = ? AND h.is_kompromi = 1
+             ORDER BY h.ranking ASC", [$periodeId]
+        )->fetchAll();
+    }
+
+    public function getDataKeputusanManual($periodeId) {
+        return $this->db->query(
+            "SELECT a.nama_kk, a.nik, a.alamat, dm.ranking_manual, dm.status_penerima
+             FROM data_manual dm
+             JOIN alternatif a ON dm.alternatif_id = a.id
+             WHERE dm.periode_id = ?
+             ORDER BY dm.ranking_manual ASC", [$periodeId]
+        )->fetchAll();
+    }
+
+    public function getDataStatistikKelayakan($periodeId) {
+        $stats = $this->getDataBeritaAcara($periodeId)['stats'];
+        return $stats; // Re-use query
+    }
+
+    public function getDataRiwayatVerifikasi($periodeId) {
+        return $this->db->query(
+            "SELECT a.nama_kk, a.nik, v.status, v.catatan, v.verified_at, u.nama_lengkap as verifikator
+             FROM verifikasi v
+             JOIN alternatif a ON v.alternatif_id = a.id
+             LEFT JOIN users u ON v.verified_by = u.id
+             WHERE v.periode_id = ?
+             ORDER BY v.verified_at DESC", [$periodeId]
+        )->fetchAll();
+    }
+
+    // ==========================================
+    // HTML GENERATORS
+    // ==========================================
+
     private function getKopSurat($periodeInfo) {
-        $bulanNama = $this->namaBulan($periodeInfo['bulan']);
         return '
         <style>
             body { font-family: "Times New Roman", serif; font-size: 12pt; color: #222; line-height: 1.5; }
@@ -135,131 +226,80 @@ class Laporan {
         </div>';
     }
 
-    /**
-     * Generate SAW Ranking Report HTML
-     */
+    private function getBaseHtml($periodeInfo, $title) {
+        $bulanNama = $this->namaBulan($periodeInfo['bulan']);
+        $html = '<html><head><meta charset="UTF-8"></head><body>';
+        $html .= $this->getKopSurat($periodeInfo);
+        $html .= '<div class="judul-laporan">';
+        $html .= '<h3>' . htmlspecialchars($title) . '</h3>';
+        $html .= '<p>Periode: ' . $bulanNama . ' ' . $periodeInfo['tahun'] . '</p>';
+        $html .= '</div>';
+        return $html;
+    }
+
+    private function endBaseHtml($periodeInfo) {
+        $html = $this->getTandaTangan($periodeInfo);
+        $html .= $this->getFooterInfo();
+        $html .= '</body></html>';
+        return $html;
+    }
+
     public function generateLaporanSAW($periodeId) {
         $periodeInfo = $this->getPeriodeInfo($periodeId);
         $data = $this->getDataLaporanSAW($periodeId);
-        $bulanNama = $this->namaBulan($periodeInfo['bulan']);
+        
+        $html = $this->getBaseHtml($periodeInfo, 'LAPORAN HASIL PERHITUNGAN METODE SAW');
 
-        $html = '<html><head><meta charset="UTF-8"></head><body>';
-        $html .= $this->getKopSurat($periodeInfo);
-
-        $html .= '<div class="judul-laporan">';
-        $html .= '<h3>LAPORAN HASIL PERHITUNGAN METODE SAW</h3>';
-        $html .= '<p>Periode: ' . $bulanNama . ' ' . $periodeInfo['tahun'] . '</p>';
-        $html .= '</div>';
-
-        // Bobot ROC Table
         $html .= '<p><strong>A. Bobot Kriteria (Metode ROC)</strong></p>';
         $html .= '<table class="data"><thead><tr><th>No</th><th>Kode</th><th>Kriteria</th><th>Tipe</th><th>Ranking</th><th>Bobot (W)</th></tr></thead><tbody>';
         $no = 1;
         foreach ($data['kriteria'] as $k) {
-            $html .= '<tr>';
-            $html .= '<td class="center">' . $no++ . '</td>';
-            $html .= '<td class="center">' . htmlspecialchars($k['kode']) . '</td>';
-            $html .= '<td>' . htmlspecialchars($k['nama']) . '</td>';
-            $html .= '<td class="center">' . ucfirst($k['tipe']) . '</td>';
-            $html .= '<td class="center">' . $k['rank_roc'] . '</td>';
-            $html .= '<td class="center">' . number_format($k['bobot'], 6) . '</td>';
-            $html .= '</tr>';
+            $html .= '<tr><td class="center">' . $no++ . '</td><td class="center">' . htmlspecialchars($k['kode']) . '</td><td>' . htmlspecialchars($k['nama']) . '</td><td class="center">' . ucfirst($k['tipe']) . '</td><td class="center">' . $k['rank_roc'] . '</td><td class="center">' . number_format($k['bobot'], 6) . '</td></tr>';
         }
         $html .= '</tbody></table>';
 
-        // Ranking SAW Table
         $html .= '<p><strong>B. Hasil Perangkingan SAW</strong></p>';
         $html .= '<table class="data"><thead><tr><th>Ranking</th><th>NIK</th><th>Nama Kepala Keluarga</th><th>Alamat</th><th>Nilai Preferensi (V)</th></tr></thead><tbody>';
         foreach ($data['hasil'] as $h) {
             $highlight = $h['ranking'] <= 3 ? ' class="highlight"' : '';
-            $html .= '<tr' . $highlight . '>';
-            $html .= '<td class="center"><strong>' . $h['ranking'] . '</strong></td>';
-            $html .= '<td class="center">' . htmlspecialchars($h['nik']) . '</td>';
-            $html .= '<td>' . htmlspecialchars($h['nama_kk']) . '</td>';
-            $html .= '<td>' . htmlspecialchars($h['alamat']) . '</td>';
-            $html .= '<td class="center">' . number_format($h['nilai_preferensi'], 6) . '</td>';
-            $html .= '</tr>';
+            $html .= '<tr' . $highlight . '><td class="center"><strong>' . $h['ranking'] . '</strong></td><td class="center">' . htmlspecialchars($h['nik']) . '</td><td>' . htmlspecialchars($h['nama_kk']) . '</td><td>' . htmlspecialchars($h['alamat']) . '</td><td class="center">' . number_format($h['nilai_preferensi'], 6) . '</td></tr>';
         }
         $html .= '</tbody></table>';
 
-        $html .= $this->getTandaTangan($periodeInfo);
-        $html .= $this->getFooterInfo();
-        $html .= '</body></html>';
-
-        return $html;
+        return $html . $this->endBaseHtml($periodeInfo);
     }
 
-    /**
-     * Generate VIKOR Ranking Report HTML
-     */
     public function generateLaporanVIKOR($periodeId) {
         $periodeInfo = $this->getPeriodeInfo($periodeId);
         $data = $this->getDataLaporanVIKOR($periodeId);
-        $bulanNama = $this->namaBulan($periodeInfo['bulan']);
+        
+        $html = $this->getBaseHtml($periodeInfo, 'LAPORAN HASIL PERHITUNGAN METODE VIKOR');
 
-        $html = '<html><head><meta charset="UTF-8"></head><body>';
-        $html .= $this->getKopSurat($periodeInfo);
-
-        $html .= '<div class="judul-laporan">';
-        $html .= '<h3>LAPORAN HASIL PERHITUNGAN METODE VIKOR</h3>';
-        $html .= '<p>Periode: ' . $bulanNama . ' ' . $periodeInfo['tahun'] . '</p>';
-        $html .= '</div>';
-
-        // Ranking VIKOR Table
         $html .= '<table class="data"><thead><tr><th>Ranking</th><th>NIK</th><th>Nama Kepala Keluarga</th><th>S</th><th>R</th><th>Q (Indeks)</th><th>Kompromi</th></tr></thead><tbody>';
         foreach ($data['hasil'] as $h) {
             $highlight = $h['ranking'] <= 3 ? ' class="highlight"' : '';
-            $html .= '<tr' . $highlight . '>';
-            $html .= '<td class="center"><strong>' . $h['ranking'] . '</strong></td>';
-            $html .= '<td class="center">' . htmlspecialchars($h['nik']) . '</td>';
-            $html .= '<td>' . htmlspecialchars($h['nama_kk']) . '</td>';
-            $html .= '<td class="center">' . number_format($h['nilai_s'], 5) . '</td>';
-            $html .= '<td class="center">' . number_format($h['nilai_r'], 5) . '</td>';
-            $html .= '<td class="center">' . number_format($h['nilai_q'], 5) . '</td>';
-            $html .= '<td class="center">' . ($h['is_kompromi'] ? '✓' : '-') . '</td>';
-            $html .= '</tr>';
+            $html .= '<tr' . $highlight . '><td class="center"><strong>' . $h['ranking'] . '</strong></td><td class="center">' . htmlspecialchars($h['nik']) . '</td><td>' . htmlspecialchars($h['nama_kk']) . '</td><td class="center">' . number_format($h['nilai_s'], 5) . '</td><td class="center">' . number_format($h['nilai_r'], 5) . '</td><td class="center">' . number_format($h['nilai_q'], 5) . '</td><td class="center">' . ($h['is_kompromi'] ? '✓' : '-') . '</td></tr>';
         }
         $html .= '</tbody></table>';
 
-        $html .= $this->getTandaTangan($periodeInfo);
-        $html .= $this->getFooterInfo();
-        $html .= '</body></html>';
-
-        return $html;
+        return $html . $this->endBaseHtml($periodeInfo);
     }
 
-    /**
-     * Generate Evaluation Report HTML
-     */
     public function generateLaporanEvaluasi($periodeId) {
         $periodeInfo = $this->getPeriodeInfo($periodeId);
         $evaluasi = $this->getDataLaporanEvaluasi($periodeId);
-        $bulanNama = $this->namaBulan($periodeInfo['bulan']);
-
-        $html = '<html><head><meta charset="UTF-8"></head><body>';
-        $html .= $this->getKopSurat($periodeInfo);
-
-        $html .= '<div class="judul-laporan">';
-        $html .= '<h3>LAPORAN EVALUASI AKURASI SISTEM</h3>';
-        $html .= '<p>Periode: ' . $bulanNama . ' ' . $periodeInfo['tahun'] . '</p>';
-        $html .= '</div>';
+        
+        $html = $this->getBaseHtml($periodeInfo, 'LAPORAN EVALUASI AKURASI SISTEM');
 
         if (empty($evaluasi)) {
             $html .= '<p style="text-align:center; color: #888;">Belum ada data evaluasi untuk periode ini.</p>';
         } else {
             $html .= '<table class="data"><thead><tr><th>Metode SPK</th><th>Exact Match (%)</th><th>Top-N Match (%)</th><th>Spearman Correlation (ρ)</th><th>Tanggal Kalkulasi</th></tr></thead><tbody>';
             foreach ($evaluasi as $e) {
-                $html .= '<tr>';
-                $html .= '<td class="center"><strong>' . $e['metode'] . '</strong></td>';
-                $html .= '<td class="center">' . number_format($e['exact_match_pct'], 2) . '%</td>';
-                $html .= '<td class="center">' . number_format($e['top_n_match_pct'], 2) . '%</td>';
-                $html .= '<td class="center">' . number_format($e['spearman_correlation'], 4) . '</td>';
-                $html .= '<td class="center">' . date('d/m/Y H:i', strtotime($e['calculated_at'])) . '</td>';
-                $html .= '</tr>';
+                $html .= '<tr><td class="center"><strong>' . $e['metode'] . '</strong></td><td class="center">' . number_format($e['exact_match_pct'], 2) . '%</td><td class="center">' . number_format($e['top_n_match_pct'], 2) . '%</td><td class="center">' . number_format($e['spearman_correlation'], 4) . '</td><td class="center">' . date('d/m/Y H:i', strtotime($e['calculated_at'])) . '</td></tr>';
             }
             $html .= '</tbody></table>';
 
-            // Interpretation
             $html .= '<p style="margin-top: 15px;"><strong>Keterangan:</strong></p>';
             $html .= '<ul style="font-size: 10pt;">';
             $html .= '<li><strong>Exact Match</strong>: Persentase alternatif yang mendapat peringkat identik antara sistem dan keputusan manual.</li>';
@@ -268,21 +308,14 @@ class Laporan {
             $html .= '</ul>';
         }
 
-        $html .= $this->getTandaTangan($periodeInfo);
-        $html .= $this->getFooterInfo();
-        $html .= '</body></html>';
-
-        return $html;
+        return $html . $this->endBaseHtml($periodeInfo);
     }
 
-    /**
-     * Generate Berita Acara HTML
-     */
     public function generateBeritaAcara($periodeId) {
         $periodeInfo = $this->getPeriodeInfo($periodeId);
         $data = $this->getDataBeritaAcara($periodeId);
+        
         $bulanNama = $this->namaBulan($periodeInfo['bulan']);
-
         $today = date('d') . ' ' . $this->namaBulan(date('n')) . ' ' . date('Y');
 
         $html = '<html><head><meta charset="UTF-8"></head><body>';
@@ -307,29 +340,148 @@ class Laporan {
         $html .= '</ul></li>';
         $html .= '</ol>';
 
-        // List of approved recipients
         if (!empty($data['disetujui'])) {
             $html .= '<p><strong>Daftar Penerima yang Disetujui:</strong></p>';
             $html .= '<table class="data"><thead><tr><th>No</th><th>NIK</th><th>Nama Kepala Keluarga</th><th>Alamat</th></tr></thead><tbody>';
             $no = 1;
             foreach ($data['disetujui'] as $d) {
-                $html .= '<tr>';
-                $html .= '<td class="center">' . $no++ . '</td>';
-                $html .= '<td class="center">' . htmlspecialchars($d['nik']) . '</td>';
-                $html .= '<td>' . htmlspecialchars($d['nama_kk']) . '</td>';
-                $html .= '<td>' . htmlspecialchars($d['alamat']) . '</td>';
-                $html .= '</tr>';
+                $html .= '<tr><td class="center">' . $no++ . '</td><td class="center">' . htmlspecialchars($d['nik']) . '</td><td>' . htmlspecialchars($d['nama_kk']) . '</td><td>' . htmlspecialchars($d['alamat']) . '</td></tr>';
             }
             $html .= '</tbody></table>';
         }
 
         $html .= '<p style="margin-top: 15px;">Demikian berita acara ini dibuat untuk dipergunakan sebagaimana mestinya.</p>';
 
-        $html .= $this->getTandaTangan($periodeInfo);
-        $html .= $this->getFooterInfo();
-        $html .= '</body></html>';
+        return $html . $this->endBaseHtml($periodeInfo);
+    }
+    
+    // NEW REPORTS HTML GENERATORS
+    
+    public function generateLaporanCalonDitolak($periodeId) {
+        $periodeInfo = $this->getPeriodeInfo($periodeId);
+        $data = $this->getDataCalonDitolak($periodeId);
+        $html = $this->getBaseHtml($periodeInfo, 'LAPORAN CALON PENERIMA DITOLAK');
+        
+        $html .= '<table class="data"><thead><tr><th>No</th><th>NIK</th><th>Nama Kepala Keluarga</th><th>Alamat</th><th>Catatan Penolakan</th><th>Verifikator</th></tr></thead><tbody>';
+        $no = 1;
+        foreach ($data as $d) {
+            $html .= '<tr><td class="center">' . $no++ . '</td><td class="center">' . htmlspecialchars($d['nik']) . '</td><td>' . htmlspecialchars($d['nama_kk']) . '</td><td>' . htmlspecialchars($d['alamat']) . '</td><td>' . htmlspecialchars($d['catatan'] ?? '-') . '</td><td class="center">' . htmlspecialchars($d['verifikator'] ?? '-') . '</td></tr>';
+        }
+        $html .= '</tbody></table>';
+        return $html . $this->endBaseHtml($periodeInfo);
+    }
 
-        return $html;
+    public function generateLaporanSurveiUlang($periodeId) {
+        $periodeInfo = $this->getPeriodeInfo($periodeId);
+        $data = $this->getDataSurveiUlang($periodeId);
+        $html = $this->getBaseHtml($periodeInfo, 'LAPORAN PERMINTAAN SURVEI ULANG LAPANGAN');
+        
+        $html .= '<table class="data"><thead><tr><th>No</th><th>NIK</th><th>Nama Kepala Keluarga</th><th>Alamat</th><th>Catatan / Alasan</th></tr></thead><tbody>';
+        $no = 1;
+        foreach ($data as $d) {
+            $html .= '<tr><td class="center">' . $no++ . '</td><td class="center">' . htmlspecialchars($d['nik']) . '</td><td>' . htmlspecialchars($d['nama_kk']) . '</td><td>' . htmlspecialchars($d['alamat']) . '</td><td>' . htmlspecialchars($d['catatan'] ?? '-') . '</td></tr>';
+        }
+        $html .= '</tbody></table>';
+        return $html . $this->endBaseHtml($periodeInfo);
+    }
+
+    public function generateLaporanMatriksAwal($periodeId) {
+        $periodeInfo = $this->getPeriodeInfo($periodeId);
+        $data = $this->getDataMatriksAwal($periodeId);
+        $html = $this->getBaseHtml($periodeInfo, 'LAPORAN MATRIKS KEPUTUSAN AWAL');
+        
+        $html .= '<table class="data"><thead><tr><th>No</th><th>Nama Kepala Keluarga</th>';
+        foreach ($data['kriteria'] as $k) {
+            $html .= '<th title="'.htmlspecialchars($k['nama']).'">' . htmlspecialchars($k['kode']) . '</th>';
+        }
+        $html .= '</tr></thead><tbody>';
+        
+        $no = 1;
+        foreach ($data['alternatif'] as $a) {
+            $html .= '<tr><td class="center">' . $no++ . '</td><td>' . htmlspecialchars($a['nama_kk']) . '</td>';
+            foreach ($data['kriteria'] as $k) {
+                $val = $data['matriks'][$a['id']][$k['id']] ?? 0;
+                $html .= '<td class="center">' . $val . '</td>';
+            }
+            $html .= '</tr>';
+        }
+        $html .= '</tbody></table>';
+        return $html . $this->endBaseHtml($periodeInfo);
+    }
+
+    public function generateLaporanKomparasi($periodeId) {
+        $periodeInfo = $this->getPeriodeInfo($periodeId);
+        $data = $this->getDataKomparasi($periodeId);
+        $html = $this->getBaseHtml($periodeInfo, 'LAPORAN DETAIL KOMPARASI RANKING SAW vs VIKOR');
+        
+        $html .= '<table class="data"><thead><tr><th>No</th><th>NIK</th><th>Nama Kepala Keluarga</th><th>Ranking SAW</th><th>Ranking VIKOR</th><th>Selisih Peringkat</th></tr></thead><tbody>';
+        $no = 1;
+        foreach ($data as $d) {
+            $html .= '<tr><td class="center">' . $no++ . '</td><td class="center">' . htmlspecialchars($d['nik']) . '</td><td>' . htmlspecialchars($d['nama_kk']) . '</td><td class="center">' . ($d['saw_rank'] ?? '-') . '</td><td class="center">' . ($d['vikor_rank'] ?? '-') . '</td><td class="center">' . ($d['selisih'] ?? '-') . '</td></tr>';
+        }
+        $html .= '</tbody></table>';
+        return $html . $this->endBaseHtml($periodeInfo);
+    }
+
+    public function generateLaporanSolusiKompromi($periodeId) {
+        $periodeInfo = $this->getPeriodeInfo($periodeId);
+        $data = $this->getDataSolusiKompromi($periodeId);
+        $html = $this->getBaseHtml($periodeInfo, 'LAPORAN SOLUSI KOMPROMI (METODE VIKOR)');
+        
+        $html .= '<p>Daftar alternatif berikut merupakan alternatif yang memenuhi syarat solusi kompromi (Condition 1: Acceptable Advantage dan Condition 2: Acceptable Stability) pada metode VIKOR.</p>';
+        
+        $html .= '<table class="data"><thead><tr><th>No</th><th>Ranking</th><th>Nama Kepala Keluarga</th><th>Nilai S</th><th>Nilai R</th><th>Indeks VIKOR (Q)</th></tr></thead><tbody>';
+        $no = 1;
+        foreach ($data as $d) {
+            $html .= '<tr><td class="center">' . $no++ . '</td><td class="center"><strong>' . $d['ranking'] . '</strong></td><td>' . htmlspecialchars($d['nama_kk']) . '</td><td class="center">' . number_format($d['nilai_s'], 5) . '</td><td class="center">' . number_format($d['nilai_r'], 5) . '</td><td class="center"><strong>' . number_format($d['nilai_q'], 5) . '</strong></td></tr>';
+        }
+        $html .= '</tbody></table>';
+        return $html . $this->endBaseHtml($periodeInfo);
+    }
+
+    public function generateLaporanKeputusanManual($periodeId) {
+        $periodeInfo = $this->getPeriodeInfo($periodeId);
+        $data = $this->getDataKeputusanManual($periodeId);
+        $html = $this->getBaseHtml($periodeInfo, 'LAPORAN KEPUTUSAN MANUAL (GROUND TRUTH)');
+        
+        $html .= '<table class="data"><thead><tr><th>Ranking Manual</th><th>NIK</th><th>Nama Kepala Keluarga</th><th>Status Penerima</th></tr></thead><tbody>';
+        foreach ($data as $d) {
+            $st = $d['status_penerima'] == 'layak' ? 'Layak Menerima' : 'Tidak Layak';
+            $html .= '<tr><td class="center"><strong>' . $d['ranking_manual'] . '</strong></td><td class="center">' . htmlspecialchars($d['nik']) . '</td><td>' . htmlspecialchars($d['nama_kk']) . '</td><td class="center">' . $st . '</td></tr>';
+        }
+        $html .= '</tbody></table>';
+        return $html . $this->endBaseHtml($periodeInfo);
+    }
+
+    public function generateLaporanStatistikKelayakan($periodeId) {
+        $periodeInfo = $this->getPeriodeInfo($periodeId);
+        $stats = $this->getDataStatistikKelayakan($periodeId);
+        $html = $this->getBaseHtml($periodeInfo, 'LAPORAN REKAPITULASI STATUS KELAYAKAN');
+        
+        $html .= '<div style="margin:20px auto; width: 60%; border: 1px solid #333; padding: 20px; font-size: 13pt;">';
+        $html .= '<p>Total Calon Penerima: <strong>' . $stats['total'] . '</strong> KK</p>';
+        $html .= '<hr style="border-top:1px solid #ccc;">';
+        $html .= '<p>✅ Disetujui: <strong>' . ($stats['disetujui'] ?? 0) . '</strong> KK</p>';
+        $html .= '<p>❌ Ditolak: <strong>' . ($stats['ditolak'] ?? 0) . '</strong> KK</p>';
+        $html .= '<p>🔄 Survei Ulang: <strong>' . ($stats['survei_ulang'] ?? 0) . '</strong> KK</p>';
+        $html .= '<p>⏳ Menunggu: <strong>' . (($stats['total'] ?? 0) - ($stats['disetujui'] ?? 0) - ($stats['ditolak'] ?? 0) - ($stats['survei_ulang'] ?? 0)) . '</strong> KK</p>';
+        $html .= '</div>';
+        
+        return $html . $this->endBaseHtml($periodeInfo);
+    }
+
+    public function generateLaporanRiwayatVerifikasi($periodeId) {
+        $periodeInfo = $this->getPeriodeInfo($periodeId);
+        $data = $this->getDataRiwayatVerifikasi($periodeId);
+        $html = $this->getBaseHtml($periodeInfo, 'LAPORAN RIWAYAT VERIFIKASI PIMPINAN');
+        
+        $html .= '<table class="data"><thead><tr><th>Waktu Verifikasi</th><th>Nama KK</th><th>Status</th><th>Verifikator</th><th>Catatan</th></tr></thead><tbody>';
+        foreach ($data as $d) {
+            $time = $d['verified_at'] ? date('d/m/Y H:i:s', strtotime($d['verified_at'])) : '-';
+            $html .= '<tr><td class="center">' . $time . '</td><td>' . htmlspecialchars($d['nama_kk']) . '</td><td class="center">' . ucfirst($d['status'] ?? 'menunggu') . '</td><td class="center">' . htmlspecialchars($d['verifikator'] ?? '-') . '</td><td>' . htmlspecialchars($d['catatan'] ?? '-') . '</td></tr>';
+        }
+        $html .= '</tbody></table>';
+        return $html . $this->endBaseHtml($periodeInfo);
     }
 
     /**

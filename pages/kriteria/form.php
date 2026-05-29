@@ -43,11 +43,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         if ($isEdit) {
             $kriteriaModel->update($_GET['id'], $inputData);
-            $auth->logActivity($_SESSION['user_id'], 'UPDATE_KRITERIA', "Update kriteria ID: {$_GET['id']}");
+            $auth->logActivity($_SESSION['user_id'], 'Perbarui Kriteria', "Memperbarui data kriteria: $nama ($kode)");
             header("Location: index.php?msg=updated");
         } else {
             $newId = $kriteriaModel->create($inputData);
-            $auth->logActivity($_SESSION['user_id'], 'CREATE_KRITERIA', "Buat kriteria ID: $newId");
+            $auth->logActivity($_SESSION['user_id'], 'Tambah Kriteria', "Menambahkan kriteria baru: $nama ($kode)");
             header("Location: index.php?msg=created");
         }
         exit;

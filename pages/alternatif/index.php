@@ -11,7 +11,7 @@ $periodeModel = new Periode();
 $isReadOnly = ($role === 'pimpinan');
 
 // Filters
-$filterPeriode = $_GET['periode_id'] ?? '';
+$filterPeriode = $_GET['periode_id'] ?? $globalPeriodeId;
 $search = $_GET['search'] ?? '';
 
 $alternatifs = $alternatifModel->getAll($filterPeriode ?: null, $search ?: null);

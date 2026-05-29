@@ -19,7 +19,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $nilaiModel->saveBulk($alternatifId, $kriteriaValues);
         }
         
-        $auth->logActivity($_SESSION['user_id'], 'UPDATE_NILAI', "Update matriks nilai periode ID: $periodeId");
+        $periodeInfo = $periodeModel->getById($periodeId);
+        $periodeNama = $periodeInfo ? 'Periode ' . $periodeInfo['nama'] : "Periode ID $periodeId";
+        $auth->logActivity($_SESSION['user_id'], 'Input Nilai', "Memperbarui matriks nilai untuk $periodeNama");
         header("Location: index.php?periode_id=$periodeId&msg=saved");
         exit;
     }

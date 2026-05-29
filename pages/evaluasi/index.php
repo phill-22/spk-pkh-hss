@@ -10,7 +10,7 @@ $periodeModel = new Periode();
 $evalModel = new Evaluasi();
 
 $activePeriodes = $periodeModel->getActive();
-$selectedPeriodeId = $_GET['periode_id'] ?? ($activePeriodes[0]['id'] ?? null);
+$selectedPeriodeId = $globalPeriodeId ?? null;
 
 $hasManualData = false;
 $evaluasiSaved = [];
@@ -23,7 +23,9 @@ if ($selectedPeriodeId) {
     // Handle Hitung Evaluasi Action
     if (isset($_POST['hitung_evaluasi']) && $hasManualData && in_array($role, ['admin', 'petugas'])) {
         $evalModel->evaluateAndSave($selectedPeriodeId);
-        $auth->logActivity($_SESSION['user_id'], 'EVALUATE', "Menghitung evaluasi akurasi periode $selectedPeriodeId");
+        $periodeInfo = $periodeModel->getById($selectedPeriodeId);
+        $periodeNama = $periodeInfo ? 'Periode ' . $periodeInfo['nama'] : "Periode ID $selectedPeriodeId";
+        $auth->logActivity($_SESSION['user_id'], 'EVALUATE', "Menghitung persentase akurasi sistem untuk $periodeNama");
         header("Location: index.php?periode_id=$selectedPeriodeId&msg=evaluated");
         exit;
     }
@@ -71,27 +73,7 @@ if ($selectedPeriodeId) {
     <div class="alert alert-success"><i class="fas fa-check-circle"></i> Evaluasi akurasi berhasil dihitung dan disimpan!</div>
 <?php endif; ?>
 
-<!-- Filter Periode -->
-<div class="card mb-4">
-    <div class="card-body" style="padding: 15px 25px;">
-        <form method="GET" class="filter-form">
-            <div class="filter-group">
-                <label><i class="fas fa-calendar-alt"></i> Pilih Periode:</label>
-                <select name="periode_id" class="form-control form-control-sm" onchange="this.form.submit()">
-                    <?php if (empty($activePeriodes)): ?>
-                        <option value="">-- Tidak ada periode aktif --</option>
-                    <?php else: ?>
-                        <?php foreach ($activePeriodes as $p): ?>
-                            <option value="<?= $p['id'] ?>" <?= $selectedPeriodeId == $p['id'] ? 'selected' : '' ?>>
-                                <?= htmlspecialchars($p['nama']) ?>
-                            </option>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
-                </select>
-            </div>
-        </form>
-    </div>
-</div>
+
 
 <?php if ($selectedPeriodeId): ?>
     <?php if (!$hasManualData): ?>

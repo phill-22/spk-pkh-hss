@@ -28,7 +28,9 @@ if ($selectedPeriodeId) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_saw'])) {
     if ($result && $selectedPeriodeId) {
         $sawModel->saveResults($selectedPeriodeId, $result['hasil']);
-        $auth->logActivity($_SESSION['user_id'], 'SAVE_SAW', "Simpan hasil SAW periode $selectedPeriodeId");
+        $periodeInfo = $periodeModel->getById($selectedPeriodeId);
+        $periodeNama = $periodeInfo ? 'Periode ' . $periodeInfo['nama'] : "Periode ID $selectedPeriodeId";
+        $auth->logActivity($_SESSION['user_id'], 'SAVE_SAW', "Menyimpan hasil perhitungan SAW untuk $periodeNama");
         header("Location: saw.php?periode_id=$selectedPeriodeId&msg=saved");
         exit;
     }

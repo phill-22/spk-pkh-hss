@@ -28,7 +28,9 @@ if ($selectedPeriodeId) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_vikor'])) {
     if ($result && $selectedPeriodeId) {
         $vikorModel->saveResults($selectedPeriodeId, $result['hasil']);
-        $auth->logActivity($_SESSION['user_id'], 'SAVE_VIKOR', "Simpan hasil VIKOR periode $selectedPeriodeId");
+        $periodeInfo = $periodeModel->getById($selectedPeriodeId);
+        $periodeNama = $periodeInfo ? 'Periode ' . $periodeInfo['nama'] : "Periode ID $selectedPeriodeId";
+        $auth->logActivity($_SESSION['user_id'], 'SAVE_VIKOR', "Menyimpan hasil perhitungan VIKOR untuk $periodeNama");
         header("Location: vikor.php?periode_id=$selectedPeriodeId&msg=saved");
         exit;
     }

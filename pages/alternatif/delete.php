@@ -16,7 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id'])) {
     
     if ($data) {
         $alternatif->delete($id);
-        $auth->logActivity($_SESSION['user_id'], 'DELETE_ALTERNATIF', "Hapus alternatif ID: $id (NIK: {$data['nik']})");
+        $auth->logActivity($_SESSION['user_id'], 'Hapus Alternatif', "Menghapus data alternatif: {$data['nama']} (NIK: {$data['nik']})");
         header("Location: index.php?msg=deleted");
     } else {
         header("Location: index.php");

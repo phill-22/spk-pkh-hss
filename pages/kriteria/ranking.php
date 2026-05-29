@@ -14,7 +14,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['order'])) {
     $order = $_POST['order']; // Array of IDs in new order
     if (is_array($order)) {
         $kriteriaModel->updateRankingOrder($order);
-        $auth->logActivity($_SESSION['user_id'], 'UPDATE_RANKING', 'Ubah urutan ranking kriteria ROC');
+        $auth->logActivity($_SESSION['user_id'], 'Perbarui Ranking', 'Mengubah urutan prioritas ranking kriteria ROC');
         header("Location: index.php?msg=ranking_updated");
         exit;
     }

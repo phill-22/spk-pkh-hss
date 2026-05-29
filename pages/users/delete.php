@@ -14,7 +14,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id'])) {
     // Prevent deleting self
     if ($id != $_SESSION['user_id']) {
         $db->query("DELETE FROM users WHERE id = ?", [$id]);
-        $auth->logActivity($_SESSION['user_id'], 'DELETE_USER', "Menghapus user ID: $id");
+        $auth->logActivity($_SESSION['user_id'], 'Hapus Pengguna', "Menghapus data pengguna: {$user['nama_lengkap']}");
         header("Location: index.php?msg=deleted");
         exit;
     } else {

@@ -12,6 +12,20 @@ if (!$auth->isLoggedIn()) {
 
 $role = $auth->getRole();
 $nama = $_SESSION['nama_lengkap'] ?? '';
+
+// Initialize global periode session if not set
+require_once __DIR__ . '/../classes/Periode.php';
+$periodeModel = new Periode();
+$allPeriodes = $periodeModel->getAll();
+$activePeriodes = array_filter($allPeriodes, fn($p) => $p['status'] === 'aktif');
+
+if (!isset($_SESSION['active_periode_id']) && !empty($allPeriodes)) {
+    // Default to the first active periode, or first available if no active
+    $defaultPeriode = !empty($activePeriodes) ? reset($activePeriodes)['id'] : $allPeriodes[0]['id'];
+    $_SESSION['active_periode_id'] = $defaultPeriode;
+}
+
+$globalPeriodeId = $_SESSION['active_periode_id'] ?? null;
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -33,7 +47,24 @@ $nama = $_SESSION['nama_lengkap'] ?? '';
                     <button id="sidebarToggle" class="toggle-btn"><i class="fas fa-bars"></i></button>
                     <h4><?= APP_NAME ?> - Dinsos HSS</h4>
                 </div>
-                <div class="header-right">
+                <div class="header-right" style="display: flex; align-items: center; gap: 15px;">
+                    <!-- Global Periode Filter -->
+                    <form action="<?= base_url('set_periode.php') ?>" method="POST" id="globalPeriodeForm" style="margin: 0; display: flex; align-items: center; background: #f1f5f9; padding: 4px 10px; border-radius: 6px; border: 1px solid #e2e8f0;">
+                        <i class="fas fa-calendar-alt" style="color: #64748b; margin-right: 8px; font-size: 13px;"></i>
+                        <select name="periode_id" onchange="document.getElementById('globalPeriodeForm').submit()" style="border: none; background: transparent; font-size: 13px; font-weight: 500; color: #334155; outline: none; cursor: pointer;">
+                            <?php if (empty($allPeriodes)): ?>
+                                <option value="">-- Buat Periode --</option>
+                            <?php else: ?>
+                                <?php foreach ($allPeriodes as $p): ?>
+                                    <option value="<?= $p['id'] ?>" <?= $globalPeriodeId == $p['id'] ? 'selected' : '' ?>>
+                                        <?= htmlspecialchars($p['nama']) ?> (<?= ucfirst($p['status']) ?>)
+                                    </option>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
+                        </select>
+                        <input type="hidden" name="redirect_url" value="<?= htmlspecialchars($_SERVER['REQUEST_URI']) ?>">
+                    </form>
+
                     <div class="user-info">
                         <i class="fas fa-user-circle"></i> <?= htmlspecialchars($nama) ?> (<?= ucfirst($role) ?>)
                     </div>

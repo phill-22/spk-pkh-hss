@@ -50,11 +50,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         if ($isEdit) {
             $periodeModel->update($_GET['id'], $inputData);
-            $auth->logActivity($_SESSION['user_id'], 'UPDATE_PERIODE', "Update periode ID: {$_GET['id']}");
+            $auth->logActivity($_SESSION['user_id'], 'Perbarui Periode', "Memperbarui data periode penilaian: $nama ($bulan/$tahun)");
             header("Location: index.php?msg=updated");
         } else {
             $newId = $periodeModel->create($inputData);
-            $auth->logActivity($_SESSION['user_id'], 'CREATE_PERIODE', "Buat periode ID: $newId");
+            $auth->logActivity($_SESSION['user_id'], 'Tambah Periode', "Menambahkan periode penilaian baru: $nama ($bulan/$tahun)");
             header("Location: index.php?msg=created");
         }
         exit;

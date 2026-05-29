@@ -23,7 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id'])) {
     $kriteria = new Kriteria();
     $kriteria->delete($id);
     
-    $auth->logActivity($_SESSION['user_id'], 'DELETE_KRITERIA', "Hapus kriteria ID: $id");
+    $auth->logActivity($_SESSION['user_id'], 'Hapus Kriteria', "Menghapus data kriteria: {$data['nama']} ({$data['kode']})");
     header("Location: index.php?msg=deleted");
     exit;
 } else {

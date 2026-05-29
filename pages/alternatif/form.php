@@ -48,11 +48,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         if ($isEdit) {
             $alternatifModel->update($_GET['id'], $inputData);
-            $auth->logActivity($_SESSION['user_id'], 'UPDATE_ALTERNATIF', "Update alternatif ID: {$_GET['id']}");
+            $auth->logActivity($_SESSION['user_id'], 'Perbarui Alternatif', "Memperbarui data alternatif: $nama ($nik)");
             header("Location: index.php?msg=updated");
         } else {
             $newId = $alternatifModel->create($inputData);
-            $auth->logActivity($_SESSION['user_id'], 'CREATE_ALTERNATIF', "Buat alternatif ID: $newId");
+            $auth->logActivity($_SESSION['user_id'], 'Tambah Alternatif', "Menambahkan data alternatif baru: $nama ($nik)");
             header("Location: index.php?msg=created");
         }
         exit;

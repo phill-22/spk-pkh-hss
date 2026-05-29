@@ -23,7 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id'])) {
     $periode = new Periode();
     $periode->delete($id);
     
-    $auth->logActivity($_SESSION['user_id'], 'DELETE_PERIODE', "Hapus periode ID: $id");
+    $auth->logActivity($_SESSION['user_id'], 'Hapus Periode', "Menghapus periode penilaian: {$data['nama']}");
     header("Location: index.php?msg=deleted");
     exit;
 } else {

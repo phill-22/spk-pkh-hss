@@ -22,6 +22,11 @@ $current_dir = basename(dirname($_SERVER['PHP_SELF']));
                 <i class="fas fa-users-cog"></i> <span class="menu-text">Manajemen Pengguna</span>
             </a>
         </li>
+        <li>
+            <a href="<?= base_url('pages/log_aktivitas/index.php') ?>" class="<?= $current_dir == 'log_aktivitas' ? 'active' : '' ?>">
+                <i class="fas fa-history"></i> <span class="menu-text">Log Aktivitas</span>
+            </a>
+        </li>
         <?php endif; ?>
 
         <?php if (in_array($role, ['admin', 'petugas'])): ?>
@@ -127,8 +132,14 @@ $current_dir = basename(dirname($_SERVER['PHP_SELF']));
         </li>
         
         <li>
-            <a href="<?= base_url('pages/laporan/index.php') ?>" class="<?= $current_dir == 'laporan' ? 'active' : '' ?>">
+            <a href="<?= base_url('pages/laporan/index.php') ?>" class="<?= ($current_dir == 'laporan' && $current_page == 'index.php') ? 'active' : '' ?>">
                 <i class="fas fa-file-pdf"></i> <span class="menu-text">Laporan & Berita Acara</span>
+            </a>
+        </li>
+        
+        <li>
+            <a href="<?= base_url('pages/laporan/rangking_keseluruhan.php') ?>" class="<?= ($current_dir == 'laporan' && $current_page == 'rangking_keseluruhan.php') ? 'active' : '' ?>">
+                <i class="fas fa-trophy"></i> <span class="menu-text">Rangking Keseluruhan</span>
             </a>
         </li>
 

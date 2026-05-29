@@ -38,7 +38,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_manual'])) {
     $db = Database::getInstance();
     $db->query("DELETE FROM evaluasi WHERE periode_id = ?", [$selectedPeriodeId]);
 
-    $auth->logActivity($_SESSION['user_id'], 'INPUT_MANUAL', "Menginput data keputusan manual Dinsos untuk periode $selectedPeriodeId");
+    $periodeInfo = $periodeModel->getById($selectedPeriodeId);
+    $periodeNama = $periodeInfo ? 'Periode ' . $periodeInfo['nama'] : "Periode ID $selectedPeriodeId";
+    $auth->logActivity($_SESSION['user_id'], 'INPUT_MANUAL', "Menginput data keputusan manual Dinsos untuk $periodeNama");
     
     header("Location: input_manual.php?periode_id=$selectedPeriodeId&msg=saved");
     exit;

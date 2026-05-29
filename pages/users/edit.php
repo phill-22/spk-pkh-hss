@@ -37,7 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $db->query("UPDATE users SET username=?, nama_lengkap=?, role=? WHERE id=?", 
                 [$username, $nama_lengkap, $role, $id]);
         }
-        $auth->logActivity($_SESSION['user_id'], 'UPDATE_USER', "Update user ID: $id");
+        $auth->logActivity($_SESSION['user_id'], 'Perbarui Pengguna', "Memperbarui data pengguna: $nama_lengkap");
         
         header("Location: index.php");
         exit;

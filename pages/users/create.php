@@ -26,7 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 [$username, $hash, $nama_lengkap, $role]);
             
             $newId = $db->lastInsertId();
-            $auth->logActivity($_SESSION['user_id'], 'CREATE_USER', "Buat user ID: $newId");
+            $auth->logActivity($_SESSION['user_id'], 'Tambah Pengguna', "Menambahkan pengguna baru: $nama_lengkap ($role)");
             
             header("Location: index.php");
             exit;
