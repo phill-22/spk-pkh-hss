@@ -11,13 +11,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id'])) {
     $id = $_POST['id'];
     $db = Database::getInstance();
 
-    // Check if kriteria has linked nilai_alternatif
-    $hasNilai = $db->query("SELECT COUNT(*) as cnt FROM nilai_alternatif WHERE kriteria_id = ?", [$id])->fetch();
+    // Get data for logging before deleting
+    $data = $db->query("SELECT nama, kode FROM kriteria WHERE id = ?", [$id])->fetch();
     
-    if ($hasNilai['cnt'] > 0) {
-        header("Location: index.php?error=has_nilai");
-        exit;
-    }
+    // Cascade delete linked data
+    $db->query("DELETE FROM nilai_alternatif WHERE kriteria_id = ?", [$id]);
+    $db->query("DELETE FROM sub_kriteria WHERE kriteria_id = ?", [$id]);
 
     require_once __DIR__ . '/../../classes/Kriteria.php';
     $kriteria = new Kriteria();

@@ -61,8 +61,19 @@ if ($periodeId) {
     foreach ($vStats as $st) {
         if ($st['status'] === 'disetujui') $totalDisetujui = $st['c'];
         if ($st['status'] === 'ditolak') $totalDitolak = $st['c'];
-        if ($st['status'] === 'menunggu') $totalMenunggu = $st['c'];
     }
+    // Any alternative that hasn't been approved or rejected is considered waiting
+    $totalMenunggu = $totalAlternatif - ($totalDisetujui + $totalDitolak);
+    if ($totalMenunggu < 0) $totalMenunggu = 0; // fallback
+
+    // Calculate percentages for chart labels
+    $pctDisetujui = $totalAlternatif > 0 ? round(($totalDisetujui / $totalAlternatif) * 100) : 0;
+    $pctDitolak = $totalAlternatif > 0 ? round(($totalDitolak / $totalAlternatif) * 100) : 0;
+    $pctMenunggu = $totalAlternatif > 0 ? round(($totalMenunggu / $totalAlternatif) * 100) : 0;
+    
+    $labelDisetujui = "Disetujui $pctDisetujui% (Jumlah $totalDisetujui)";
+    $labelDitolak = "Ditolak $pctDitolak% (Jumlah $totalDitolak)";
+    $labelMenunggu = "Menunggu $pctMenunggu% (Jumlah $totalMenunggu)";
 
     // Akurasi (Exact Match) from evaluasi
     $evalSAW = $db->query("SELECT exact_match_pct FROM evaluasi WHERE periode_id=? AND metode='SAW'", [$periodeId])->fetch();
@@ -270,7 +281,7 @@ document.addEventListener("DOMContentLoaded", function() {
     new Chart(ctxStatus, {
         type: 'doughnut',
         data: {
-            labels: ['Disetujui', 'Ditolak', 'Menunggu'],
+            labels: ['<?= $labelDisetujui ?>', '<?= $labelDitolak ?>', '<?= $labelMenunggu ?>'],
             datasets: [{
                 data: [<?= $totalDisetujui ?>, <?= $totalDitolak ?>, <?= $totalMenunggu ?>],
                 backgroundColor: [

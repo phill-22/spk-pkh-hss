@@ -109,6 +109,7 @@ class VIKOR {
             $q2 = ($r_min - $r_star) == 0 ? 0 : (1 - $v) * ($r - $r_star) / ($r_min - $r_star);
             
             $h['q'] = $q1 + $q2;
+            $h['is_kompromi'] = false; // Initialize to prevent undefined key error
         }
         unset($h);
 
