@@ -3,6 +3,11 @@
 require_once __DIR__ . '/../../includes/header.php';
 $auth->checkAccess(['admin', 'petugas', 'pimpinan']);
 
+if ($isArsip && $role === 'petugas') {
+    header("Location: " . base_url('pages/dashboard.php'));
+    exit;
+}
+
 require_once __DIR__ . '/../../classes/Periode.php';
 require_once __DIR__ . '/../../classes/NilaiAlternatif.php';
 require_once __DIR__ . '/../../classes/SubKriteria.php';
@@ -11,9 +16,8 @@ $periodeModel = new Periode();
 $nilaiModel = new NilaiAlternatif();
 $subModel = new SubKriteria();
 
-$isReadOnly = ($role === 'pimpinan');
-$activePeriodes = $periodeModel->getActive();
-$selectedPeriodeId = $_GET['periode_id'] ?? ($activePeriodes[0]['id'] ?? null);
+$isReadOnly = ($role === 'pimpinan' || $isArsip);
+$selectedPeriodeId = $globalPeriodeId ?? null;
 
 $matriks = null;
 $isDataLengkap = false;
@@ -55,33 +59,18 @@ if ($matriks) {
         <h2 class="page-title"><i class="fas fa-edit"></i> Input Nilai Alternatif</h2>
         <p class="page-subtitle">Masukkan data penilaian untuk setiap calon penerima PKH</p>
     </div>
+    <?php if (!$isReadOnly): ?>
+    <div class="page-actions">
+        <a href="import.php" class="btn btn-warning"><i class="fas fa-file-excel"></i> Import Excel (CSV)</a>
+    </div>
+    <?php endif; ?>
 </div>
 
 <?php if (isset($_GET['msg']) && $_GET['msg'] === 'saved'): ?>
     <div class="alert alert-success"><i class="fas fa-check-circle"></i> Data nilai berhasil disimpan dan diproses oleh sistem.</div>
 <?php endif; ?>
 
-<!-- Filter Periode -->
-<div class="card">
-    <div class="card-body" style="padding: 15px 25px;">
-        <form method="GET" class="filter-form">
-            <div class="filter-group">
-                <label><i class="fas fa-calendar-alt"></i> Pilih Periode:</label>
-                <select name="periode_id" class="form-control form-control-sm" onchange="this.form.submit()">
-                    <?php if (empty($activePeriodes)): ?>
-                        <option value="">-- Tidak ada periode aktif --</option>
-                    <?php else: ?>
-                        <?php foreach ($activePeriodes as $p): ?>
-                            <option value="<?= $p['id'] ?>" <?= $selectedPeriodeId == $p['id'] ? 'selected' : '' ?>>
-                                <?= htmlspecialchars($p['nama']) ?>
-                            </option>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
-                </select>
-            </div>
-        </form>
-    </div>
-</div>
+<!-- Periode dipilih dari header global -->
 
 <?php if ($matriks): ?>
 
@@ -126,14 +115,27 @@ if ($matriks) {
                 <div class="alert alert-warning">Belum ada data alternatif (calon penerima) pada periode ini. Silakan tambahkan data di menu Data Calon Penerima.</div>
             <?php else: ?>
 
-                <!-- VIEW MODE TOGGLE -->
-                <div style="display: flex; gap: 8px; margin-bottom: 15px;">
-                    <button type="button" class="btn btn-sm btn-view active" id="btn-view-table" onclick="switchView('table')">
-                        <i class="fas fa-table"></i> Tampilan Tabel
-                    </button>
-                    <button type="button" class="btn btn-sm btn-view" id="btn-view-card" onclick="switchView('card')">
-                        <i class="fas fa-id-card"></i> Tampilan Kartu (Per Orang)
-                    </button>
+                <!-- VIEW MODE TOGGLE & FILTER -->
+                <div style="display: flex; gap: 15px; margin-bottom: 15px; align-items: center; flex-wrap: wrap;">
+                    <div style="display: flex; gap: 8px;">
+                        <button type="button" class="btn btn-sm btn-view active" id="btn-view-table" onclick="switchView('table')">
+                            <i class="fas fa-table"></i> Tampilan Tabel
+                        </button>
+                        <button type="button" class="btn btn-sm btn-view" id="btn-view-card" onclick="switchView('card')">
+                            <i class="fas fa-id-card"></i> Tampilan Kartu (Per Orang)
+                        </button>
+                    </div>
+                    
+                    <div style="display: flex; align-items: center; gap: 8px; margin-left: auto;">
+                        <label style="margin:0; font-size:13px; color:var(--text-secondary);"><i class="fas fa-filter"></i> Filter Status:</label>
+                        <select id="filterStatus" class="form-control form-control-sm" style="width: auto; min-width: 150px;" onchange="filterStatusData()">
+                            <option value="all">Semua Data</option>
+                            <option value="incomplete">Belum Input / Sebagian</option>
+                            <option value="empty">Belum Input (Sama Sekali)</option>
+                            <option value="partial">Sebagian (Belum Lengkap)</option>
+                            <option value="complete">Lengkap</option>
+                        </select>
+                    </div>
                 </div>
 
                 <form action="save.php" method="POST" id="formNilai">
@@ -142,30 +144,52 @@ if ($matriks) {
                     <!-- TABLE VIEW -->
                     <div id="view-table">
                         <div class="table-responsive">
-                            <table class="table table-bordered table-hover">
+                            <table class="table table-bordered table-hover datatable">
                                 <thead style="background: var(--bg-main);">
                                     <tr>
+                                        <?php if (!$isReadOnly): ?>
+                                        <th style="min-width: 40px; text-align: center;"><input type="checkbox" id="checkAll"></th>
+                                        <?php endif; ?>
                                         <th style="min-width: 50px; text-align: center;">No</th>
                                         <th style="min-width: 200px;">Nama Calon (NIK)</th>
                                         <?php foreach ($matriks['kriteria'] as $k): ?>
-                                            <th style="text-align: center; min-width: 150px;">
+                                            <th style="text-align: center; min-width: 150px; padding-right: 25px;">
                                                 <?= htmlspecialchars($k['nama']) ?>
                                                 <div style="font-size: 10px; font-weight: normal; color: var(--text-muted);">
                                                     <?= $k['tipe'] === 'benefit' ? '↑ Benefit' : '↓ Cost' ?>
                                                 </div>
                                             </th>
                                         <?php endforeach; ?>
+                                        <?php if (!$isReadOnly): ?>
+                                        <th style="text-align: center; min-width: 80px;">Aksi</th>
+                                        <?php endif; ?>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     <?php foreach ($matriks['data'] as $index => $row): 
                                         $alt = $row['alternatif'];
                                         $nilai = $row['nilai'];
+                                        $statusClass = $alt['is_complete'] ? 'complete' : ($alt['has_any_value'] ? 'partial' : 'empty');
                                     ?>
-                                    <tr>
+                                    <tr class="alt-row" data-status="<?= $statusClass ?>">
+                                        <?php if (!$isReadOnly): ?>
+                                        <td style="text-align: center; vertical-align: middle;">
+                                            <input type="checkbox" name="selected_alts[]" value="<?= $alt['id'] ?>" class="checkItem">
+                                        </td>
+                                        <?php endif; ?>
                                         <td style="text-align: center; font-weight: 600; color: var(--text-muted);"><?= $index + 1 ?></td>
                                         <td>
-                                            <strong><?= htmlspecialchars($alt['nama_kk']) ?></strong><br>
+                                            <strong><?= htmlspecialchars($alt['nama_kk']) ?></strong>
+                                            <?php
+                                            if ($alt['is_complete']) {
+                                                echo '<span class="badge badge-status-aktif" style="font-size:10px; margin-left:5px;">Lengkap</span>';
+                                            } elseif ($alt['has_any_value']) {
+                                                echo '<span class="badge badge-warning" style="font-size:10px; margin-left:5px; background: #f59e0b; color: white;">Sebagian</span>';
+                                            } else {
+                                                echo '<span class="badge badge-danger" style="font-size:10px; margin-left:5px; background: #ef4444; color: white;">Belum Input</span>';
+                                            }
+                                            ?>
+                                            <br>
                                             <small class="text-muted"><?= htmlspecialchars($alt['nik']) ?></small>
                                         </td>
                                         <?php foreach ($matriks['kriteria'] as $k): 
@@ -179,6 +203,13 @@ if ($matriks) {
                                                 <?php echo renderInput($alt['id'], $id_k, $mode, $rules, $displayVal, $isReadOnly, $k); ?>
                                             </td>
                                         <?php endforeach; ?>
+                                        <?php if (!$isReadOnly): ?>
+                                        <td style="text-align: center; vertical-align: middle;">
+                                            <button type="button" class="btn btn-sm btn-primary" onclick="saveRow(<?= $alt['id'] ?>)" title="Simpan baris ini saja">
+                                                <i class="fas fa-save"></i>
+                                            </button>
+                                        </td>
+                                        <?php endif; ?>
                                     </tr>
                                     <?php endforeach; ?>
                                 </tbody>
@@ -191,8 +222,9 @@ if ($matriks) {
                         <?php foreach ($matriks['data'] as $index => $row): 
                             $alt = $row['alternatif'];
                             $nilai = $row['nilai'];
+                            $statusClass = $alt['is_complete'] ? 'complete' : ($alt['has_any_value'] ? 'partial' : 'empty');
                         ?>
-                        <div class="nilai-card">
+                        <div class="nilai-card alt-card" data-status="<?= $statusClass ?>">
                             <div class="nilai-card-header">
                                 <div class="nilai-card-number"><?= $index + 1 ?></div>
                                 <div>
@@ -241,14 +273,24 @@ if ($matriks) {
                                 </div>
                                 <?php endforeach; ?>
                             </div>
+                            <?php if (!$isReadOnly): ?>
+                            <div style="padding: 12px 20px; background: #f8fafc; border-top: 1px solid var(--border-light); text-align: right;">
+                                <button type="button" class="btn btn-sm btn-primary" onclick="saveRow(<?= $alt['id'] ?>)">
+                                    <i class="fas fa-save"></i> Simpan Orang Ini
+                                </button>
+                            </div>
+                            <?php endif; ?>
                         </div>
                         <?php endforeach; ?>
                     </div>
 
                     <?php if (!$isReadOnly): ?>
                     <div class="form-actions" style="margin-top: 15px; display: flex; gap: 10px; align-items: center;">
-                        <button type="submit" class="btn btn-success">
+                        <button type="submit" name="action" value="save_all" class="btn btn-success">
                             <i class="fas fa-save"></i> Simpan Semua Nilai
+                        </button>
+                        <button type="submit" name="action" value="save_selected" class="btn btn-primary" id="btnSaveSelected" style="display: none;">
+                            <i class="fas fa-check-square"></i> Simpan Data Terpilih
                         </button>
                         <small class="text-muted">
                             <i class="fas fa-info-circle"></i> Sistem akan otomatis mengkonversi input mentah ke skor baku berdasarkan aturan yang telah ditentukan admin.
@@ -271,17 +313,17 @@ function renderInput($altId, $kriteriaId, $mode, $rules, $currentVal, $isReadOnl
     
     switch ($mode) {
         case 'dropdown_teks':
-            $html .= '<select name="'.$name.'" class="form-control nilai-select" style="width: 150px; margin: 0 auto; padding: 5px; font-size: 12px;" '.($isReadOnly ? 'disabled' : 'required').'>';
+            $html .= '<select name="'.$name.'" class="form-control nilai-select" style="width: 100%; min-width: 130px; margin: 0 auto; padding: 5px; font-size: 12px;" '.($isReadOnly ? 'disabled' : 'required').'>';
             $html .= '<option value="">-- Pilih --</option>';
             foreach ($rules as $rule) {
                 $selected = (strtolower(trim($currentVal)) === strtolower(trim($rule['teks']))) ? 'selected' : '';
-                $html .= '<option value="'.htmlspecialchars($rule['teks']).'" '.$selected.'>'.htmlspecialchars($rule['teks']).' (Skor '.(float)$rule['nilai'].')</option>';
+                $html .= '<option value="'.htmlspecialchars($rule['teks']).'" '.$selected.'>'.htmlspecialchars($rule['teks']).'</option>';
             }
             $html .= '</select>';
             break;
             
         case 'dropdown_range':
-            $html .= '<select name="'.$name.'" class="form-control nilai-select" style="width: 170px; margin: 0 auto; padding: 5px; font-size: 12px;" '.($isReadOnly ? 'disabled' : 'required').'>';
+            $html .= '<select name="'.$name.'" class="form-control nilai-select" style="width: 100%; min-width: 150px; margin: 0 auto; padding: 5px; font-size: 12px;" '.($isReadOnly ? 'disabled' : 'required').'>';
             $html .= '<option value="">-- Pilih --</option>';
             foreach ($rules as $rule) {
                 $label = formatRuleLabel($rule, $kriteria);
@@ -299,7 +341,7 @@ function renderInput($altId, $kriteriaId, $mode, $rules, $currentVal, $isReadOnl
                         if ($passMin && $passMax) $selected = 'selected';
                     }
                 }
-                $html .= '<option value="'.$representativeVal.'" '.$selected.'>'.$label.' → Skor '.(float)$rule['nilai'].'</option>';
+                $html .= '<option value="'.$representativeVal.'" '.$selected.'>'.$label.'</option>';
             }
             $html .= '</select>';
             break;
@@ -310,12 +352,15 @@ function renderInput($altId, $kriteriaId, $mode, $rules, $currentVal, $isReadOnl
             if (preg_match('/^\d+\.\d{2}$/', (string)$currentVal)) {
                 $valToDisplay = floor((float)$currentVal);
             }
-            $html .= '<input type="text" name="'.$name.'" class="form-control format-rupiah" style="width: 150px; text-align: center; margin: 0 auto; padding: 5px; font-size: 12px;" value="'.htmlspecialchars($valToDisplay).'" '.($isReadOnly ? 'readonly' : 'required').' placeholder="Rp ...">';
+            if ($valToDisplay !== '' && is_numeric($valToDisplay)) {
+                $valToDisplay = 'Rp ' . number_format((float)$valToDisplay, 0, ',', '.');
+            }
+            $html .= '<input type="text" name="'.$name.'" class="form-control format-rupiah" style="width: 100%; min-width: 130px; text-align: center; margin: 0 auto; padding: 5px; font-size: 12px;" value="'.htmlspecialchars($valToDisplay).'" '.($isReadOnly ? 'readonly' : 'required').' placeholder="Rp ...">';
             break;
             
         case 'angka_direct':
         default:
-            $html .= '<input type="text" name="'.$name.'" class="form-control" style="width: 130px; text-align: center; margin: 0 auto; padding: 5px; font-size: 12px;" value="'.htmlspecialchars($currentVal).'" '.($isReadOnly ? 'readonly' : 'required').' placeholder="Masukkan angka">';
+            $html .= '<input type="text" name="'.$name.'" class="form-control" style="width: 100%; min-width: 100px; text-align: center; margin: 0 auto; padding: 5px; font-size: 12px;" value="'.htmlspecialchars($currentVal).'" '.($isReadOnly ? 'readonly' : 'required').' placeholder="Masukkan angka">';
             break;
     }
     
@@ -331,23 +376,25 @@ function renderInputCard($altId, $kriteriaId, $mode, $rules, $currentVal, $isRea
     
     switch ($mode) {
         case 'dropdown_teks':
-            $html .= '<select name="'.$name.'" class="form-control nilai-select-card" '.($isReadOnly ? 'disabled' : 'required').'>';
+            $html .= '<select name="'.$name.'" class="form-control nilai-select-card" style="font-size: 13px;" '.($isReadOnly ? 'disabled' : 'required').'>';
             $html .= '<option value="">-- Pilih '.$kriteria['nama'].' --</option>';
             foreach ($rules as $rule) {
                 $selected = (strtolower(trim($currentVal)) === strtolower(trim($rule['teks']))) ? 'selected' : '';
-                $html .= '<option value="'.htmlspecialchars($rule['teks']).'" '.$selected.'>'.htmlspecialchars($rule['teks']).' → Skor '.(float)$rule['nilai'].'</option>';
+                $html .= '<option value="'.htmlspecialchars($rule['teks']).'" '.$selected.'>'.htmlspecialchars($rule['teks']).'</option>';
             }
             $html .= '</select>';
             break;
             
         case 'dropdown_range':
-            $html .= '<select name="'.$name.'" class="form-control nilai-select-card" '.($isReadOnly ? 'disabled' : 'required').'>';
+            $html .= '<select name="'.$name.'" class="form-control nilai-select-card" style="font-size: 13px;" '.($isReadOnly ? 'disabled' : 'required').'>';
             $html .= '<option value="">-- Pilih Rentang '.$kriteria['nama'].' --</option>';
             foreach ($rules as $rule) {
                 $label = formatRuleLabel($rule, $kriteria);
+                // The value sent is a representative number within the range so mapValue can find it
                 $representativeVal = getRepresentativeValue($rule);
                 $selected = '';
                 if ($currentVal !== '') {
+                    // Check if the current raw value maps to this rule
                     $cleanCurrent = str_replace(['Rp', 'rp', ' ', '.'], '', (string)$currentVal);
                     $cleanCurrent = str_replace(',', '.', $cleanCurrent);
                     if (is_numeric($cleanCurrent)) {
@@ -357,7 +404,7 @@ function renderInputCard($altId, $kriteriaId, $mode, $rules, $currentVal, $isRea
                         if ($passMin && $passMax) $selected = 'selected';
                     }
                 }
-                $html .= '<option value="'.$representativeVal.'" '.$selected.'>'.$label.' → Skor '.(float)$rule['nilai'].'</option>';
+                $html .= '<option value="'.$representativeVal.'" '.$selected.'>'.$label.'</option>';
             }
             $html .= '</select>';
             break;
@@ -367,6 +414,9 @@ function renderInputCard($altId, $kriteriaId, $mode, $rules, $currentVal, $isRea
             $valToDisplay = $currentVal;
             if (preg_match('/^\d+\.\d{2}$/', (string)$currentVal)) {
                 $valToDisplay = floor((float)$currentVal);
+            }
+            if ($valToDisplay !== '' && is_numeric($valToDisplay)) {
+                $valToDisplay = 'Rp ' . number_format((float)$valToDisplay, 0, ',', '.');
             }
             $html .= '<input type="text" name="'.$name.'" class="form-control format-rupiah" style="font-size: 13px;" value="'.htmlspecialchars($valToDisplay).'" '.($isReadOnly ? 'readonly' : 'required').' placeholder="Masukkan jumlah dalam Rupiah">';
             break;
@@ -603,6 +653,55 @@ function syncValues(fromViewId, toViewId) {
     });
 }
 
+function filterStatusData() {
+    var status = document.getElementById('filterStatus').value;
+    
+    // Filter Table Rows
+    var tableRows = document.querySelectorAll('#view-table tbody tr.alt-row');
+    tableRows.forEach(function(row) {
+        var rowStatus = row.getAttribute('data-status');
+        var show = false;
+        
+        if (status === 'all') show = true;
+        else if (status === 'incomplete') show = (rowStatus === 'empty' || rowStatus === 'partial');
+        else show = (rowStatus === status);
+        
+        row.style.display = show ? '' : 'none';
+    });
+    
+    // Filter Cards
+    var cards = document.querySelectorAll('#view-card .alt-card');
+    cards.forEach(function(card) {
+        var cardStatus = card.getAttribute('data-status');
+        var show = false;
+        
+        if (status === 'all') show = true;
+        else if (status === 'incomplete') show = (cardStatus === 'empty' || cardStatus === 'partial');
+        else show = (cardStatus === status);
+        
+        card.style.display = show ? 'block' : 'none';
+    });
+}
+
+function saveRow(altId) {
+    // Disable inputs that do not belong to this altId so we only submit this row
+    document.querySelectorAll('input[name^="nilai["], select[name^="nilai["]').forEach(function(el) {
+        if (el.name.indexOf('nilai[' + altId + ']') === -1) {
+            el.disabled = true;
+        }
+    });
+    
+    const form = document.getElementById('formNilai');
+    form.dataset.singleSubmit = "true"; // Flag to bypass syncValues in submit event
+    
+    // Create a hidden button to trigger standard form submission
+    const btn = document.createElement('button');
+    btn.type = 'submit';
+    btn.style.display = 'none';
+    form.appendChild(btn);
+    btn.click();
+}
+
 document.addEventListener('DOMContentLoaded', function() {
     // Disable card view fields initially (table is default active view)
     toggleFields('view-card', true);
@@ -626,12 +725,56 @@ document.addEventListener('DOMContentLoaded', function() {
         return prefix === undefined ? rupiah : (rupiah ? 'Rp ' + rupiah : '');
     }
 
-    rupiahInputs.forEach(function(input) {
-        if(input.value) {
-            input.value = formatRupiah(input.value, 'Rp');
+    // Remove the old loop since PHP formats it initially, and event delegation handles dynamically typed values
+    document.addEventListener('input', function(e) {
+        if (e.target && e.target.classList && e.target.classList.contains('format-rupiah')) {
+            e.target.value = formatRupiah(e.target.value, 'Rp');
         }
-        input.addEventListener('input', function(e) {
-            this.value = formatRupiah(this.value, 'Rp');
+    });
+
+    const formNilai = document.getElementById('formNilai');
+    if (formNilai) {
+        formNilai.addEventListener('submit', function() {
+            if (this.dataset.singleSubmit !== "true") {
+                // Bulk submit: Synchronize the currently active view to the inactive view before stripping
+                if (document.getElementById('btn-view-table').classList.contains('active')) {
+                    // Table is active, submit from card view to ensure all records (even paginated ones) are submitted
+                    syncValues('view-table', 'view-card');
+                    toggleFields('view-card', false);
+                    toggleFields('view-table', true);
+                }
+            }
+            
+            // Clean rupiah format on all active inputs before submit
+            document.querySelectorAll('input:not([disabled]).format-rupiah').forEach(function(input) {
+                input.value = input.value.replace(/[^0-9]/g, '');
+            });
+        });
+    }
+
+    // Checkbox logic
+    const checkAll = document.getElementById('checkAll');
+    const checkItems = document.querySelectorAll('.checkItem');
+    const btnSaveSelected = document.getElementById('btnSaveSelected');
+
+    function toggleSaveSelectedBtn() {
+        if (!btnSaveSelected) return;
+        const anyChecked = document.querySelectorAll('.checkItem:checked').length > 0;
+        btnSaveSelected.style.display = anyChecked ? 'inline-block' : 'none';
+    }
+
+    if (checkAll) {
+        checkAll.addEventListener('change', function() {
+            checkItems.forEach(item => item.checked = checkAll.checked);
+            toggleSaveSelectedBtn();
+        });
+    }
+
+    checkItems.forEach(item => {
+        item.addEventListener('change', function() {
+            const allChecked = document.querySelectorAll('.checkItem:checked').length === checkItems.length;
+            if (checkAll) checkAll.checked = allChecked;
+            toggleSaveSelectedBtn();
         });
     });
 });

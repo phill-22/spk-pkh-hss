@@ -3,14 +3,18 @@
 require_once __DIR__ . '/../../includes/header.php';
 $auth->checkAccess(['admin', 'petugas', 'pimpinan']);
 
+if ($isArsip && $role === 'petugas') {
+    header("Location: " . base_url('pages/dashboard.php'));
+    exit;
+}
+
 require_once __DIR__ . '/../../classes/Periode.php';
 require_once __DIR__ . '/../../classes/NilaiAlternatif.php';
 
 $periodeModel = new Periode();
 $nilaiModel = new NilaiAlternatif();
 
-$activePeriodes = $periodeModel->getActive();
-$selectedPeriodeId = $_GET['periode_id'] ?? ($activePeriodes[0]['id'] ?? null);
+$selectedPeriodeId = $globalPeriodeId ?? null;
 
 $matriks = null;
 
@@ -26,27 +30,7 @@ if ($selectedPeriodeId) {
     </div>
 </div>
 
-<!-- Filter Periode -->
-<div class="card">
-    <div class="card-body" style="padding: 15px 25px;">
-        <form method="GET" class="filter-form">
-            <div class="filter-group">
-                <label><i class="fas fa-calendar-alt"></i> Pilih Periode:</label>
-                <select name="periode_id" class="form-control form-control-sm" onchange="this.form.submit()">
-                    <?php if (empty($activePeriodes)): ?>
-                        <option value="">-- Tidak ada periode aktif --</option>
-                    <?php else: ?>
-                        <?php foreach ($activePeriodes as $p): ?>
-                            <option value="<?= $p['id'] ?>" <?= $selectedPeriodeId == $p['id'] ? 'selected' : '' ?>>
-                                <?= htmlspecialchars($p['nama']) ?>
-                            </option>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
-                </select>
-            </div>
-        </form>
-    </div>
-</div>
+<!-- Periode dipilih dari header global -->
 
 <?php if ($matriks): ?>
     <div class="card">
@@ -58,12 +42,12 @@ if ($selectedPeriodeId) {
                 <div class="alert alert-warning">Belum ada data nilai pada periode ini.</div>
             <?php else: ?>
                 <div class="table-responsive">
-                    <table class="table table-bordered table-hover">
+                    <table class="table table-bordered table-hover datatable">
                         <thead style="background: var(--bg-main);">
                             <tr>
                                 <th style="min-width: 200px;">Nama Calon (NIK)</th>
                                 <?php foreach ($matriks['kriteria'] as $k): ?>
-                                    <th style="text-align: center; min-width: 150px;">
+                                    <th style="text-align: center; min-width: 150px; padding-right: 25px;">
                                         <?= htmlspecialchars($k['nama']) ?>
                                     </th>
                                 <?php endforeach; ?>
@@ -83,14 +67,25 @@ if ($selectedPeriodeId) {
                                     $id_k = $k['id'];
                                     $val = $nilai[$id_k] ?? null;
                                 ?>
-                                    <td style="padding: 10px; text-align: center;">
-                                        <?php if ($val): ?>
-                                            <div style="font-size: 13px; color: var(--text-muted); margin-bottom: 5px;">
-                                                Input: <strong><?= htmlspecialchars($val['raw'] ?? '-') ?></strong>
+                                    <td style="padding: 10px; text-align: center; vertical-align: middle;">
+                                        <?php if ($val): 
+                                            $rawDisplay = $val['raw'];
+                                            if ($k['tipe_input'] === 'rupiah') {
+                                                $cleanRaw = str_replace(['Rp', 'rp', ' ', '.'], '', (string)$rawDisplay);
+                                                $cleanRaw = str_replace(',', '.', $cleanRaw);
+                                                if (is_numeric($cleanRaw)) {
+                                                    $rawDisplay = 'Rp ' . number_format((float)$cleanRaw, 0, ',', '.');
+                                                }
+                                            }
+                                        ?>
+                                            <div style="font-size: 13px; font-weight: 600; color: var(--text-primary); <?= in_array($_SESSION['role'] ?? '', ['admin', 'pimpinan']) ? 'margin-bottom: 8px;' : '' ?>">
+                                                <?= htmlspecialchars($rawDisplay ?? '-') ?>
                                             </div>
+                                            <?php if (in_array($_SESSION['role'] ?? '', ['admin', 'pimpinan'])): ?>
                                             <div>
-                                                Skor: <span class="badge" style="background: var(--primary); color: white; font-size: 14px;"><?= htmlspecialchars($val['nilai'] ?? 0) ?></span>
+                                                <span class="badge" style="background: var(--primary); color: white; font-size: 12px; padding: 6px 12px; font-weight: 600;">Skor Baku: <?= htmlspecialchars($val['nilai'] ?? 0) ?></span>
                                             </div>
+                                            <?php endif; ?>
                                         <?php else: ?>
                                             <span style="color: #ccc;">-</span>
                                         <?php endif; ?>

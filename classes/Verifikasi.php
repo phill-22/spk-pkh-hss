@@ -23,14 +23,17 @@ class Verifikasi {
                 v.ranking as vikor_rank,
                 v.nilai_q as vikor_val,
                 v.is_kompromi,
+                dm.ranking_manual,
                 vf.id as verifikasi_id,
                 vf.status,
                 vf.catatan,
                 vf.verified_at,
+                vf.is_updated,
                 u.nama_lengkap as verifikator
              FROM alternatif a
              LEFT JOIN hasil_saw s ON a.id = s.alternatif_id AND s.periode_id = a.periode_id
              LEFT JOIN hasil_vikor v ON a.id = v.alternatif_id AND v.periode_id = a.periode_id
+             LEFT JOIN data_manual dm ON a.id = dm.alternatif_id AND dm.periode_id = a.periode_id
              LEFT JOIN verifikasi vf ON a.id = vf.alternatif_id AND vf.periode_id = a.periode_id
              LEFT JOIN users u ON vf.verified_by = u.id
              WHERE a.periode_id = ?";
@@ -63,14 +66,14 @@ class Verifikasi {
         if ($check) {
             $this->db->query(
                 "UPDATE verifikasi 
-                 SET status = ?, catatan = ?, verified_by = ?, verified_at = CURRENT_TIMESTAMP 
+                 SET status = ?, catatan = ?, verified_by = ?, verified_at = CURRENT_TIMESTAMP, is_updated = 0 
                  WHERE id = ?",
                 [$status, $catatan, $userId, $check['id']]
             );
         } else {
             $this->db->query(
-                "INSERT INTO verifikasi (periode_id, alternatif_id, status, catatan, verified_by, verified_at) 
-                 VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)",
+                "INSERT INTO verifikasi (periode_id, alternatif_id, status, catatan, verified_by, verified_at, is_updated) 
+                 VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, 0)",
                 [$periodeId, $alternatifId, $status, $catatan, $userId]
             );
         }

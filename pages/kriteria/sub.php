@@ -16,9 +16,15 @@ if (!$kriteria_id) {
 }
 
 $kriteria = $kriteriaModel->getById($kriteria_id);
-if (!$kriteria) {
+if (!$kriteria || $kriteria['periode_id'] != $globalPeriodeId) {
     header('Location: index.php');
     exit;
+}
+
+// Block if Arsip
+$isReadOnly = ($role === 'pimpinan' || $isArsip);
+if ($isReadOnly) {
+    die("Akses ditolak.");
 }
 
 $rules = $subModel->getByKriteriaId($kriteria_id);

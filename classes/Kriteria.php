@@ -10,13 +10,13 @@ class Kriteria {
     }
 
     /**
-     * Get all active criteria ordered by ranking
+     * Get all active criteria ordered by ranking for a specific periode
      */
-    public function getAll($status = null) {
-        $sql = "SELECT * FROM kriteria";
-        $params = [];
+    public function getAll($periodeId, $status = null) {
+        $sql = "SELECT * FROM kriteria WHERE periode_id = ?";
+        $params = [$periodeId];
         if ($status) {
-            $sql .= " WHERE status = ?";
+            $sql .= " AND status = ?";
             $params[] = $status;
         }
         $sql .= " ORDER BY ranking ASC";
@@ -24,10 +24,10 @@ class Kriteria {
     }
 
     /**
-     * Get active criteria only
+     * Get active criteria only for a specific periode
      */
-    public function getActive() {
-        return $this->getAll('aktif');
+    public function getActive($periodeId) {
+        return $this->getAll($periodeId, 'aktif');
     }
 
     /**
@@ -38,11 +38,11 @@ class Kriteria {
     }
 
     /**
-     * Check if kode already exists (exclude given ID for edit)
+     * Check if kode already exists in the same period (exclude given ID for edit)
      */
-    public function isKodeExists($kode, $excludeId = null) {
-        $sql = "SELECT id FROM kriteria WHERE kode = ?";
-        $params = [$kode];
+    public function isKodeExists($periodeId, $kode, $excludeId = null) {
+        $sql = "SELECT id FROM kriteria WHERE periode_id = ? AND kode = ?";
+        $params = [$periodeId, $kode];
         if ($excludeId) {
             $sql .= " AND id != ?";
             $params[] = $excludeId;
@@ -51,21 +51,22 @@ class Kriteria {
     }
 
     /**
-     * Get next available ranking
+     * Get next available ranking for a period
      */
-    public function getNextRanking() {
-        $result = $this->db->query("SELECT MAX(ranking) as max_rank FROM kriteria WHERE status = 'aktif'")->fetch();
+    public function getNextRanking($periodeId) {
+        $result = $this->db->query("SELECT MAX(ranking) as max_rank FROM kriteria WHERE periode_id = ? AND status = 'aktif'", [$periodeId])->fetch();
         return ($result['max_rank'] ?? 0) + 1;
     }
 
     /**
      * Create new kriteria
      */
-    public function create($data) {
-        $ranking = $this->getNextRanking();
-        $sql = "INSERT INTO kriteria (kode, nama, tipe, ranking, tipe_input, keterangan, status) 
-                VALUES (?, ?, ?, ?, ?, ?, 'aktif')";
+    public function create($periodeId, $data) {
+        $ranking = $this->getNextRanking($periodeId);
+        $sql = "INSERT INTO kriteria (periode_id, kode, nama, tipe, ranking, tipe_input, keterangan, status) 
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'aktif')";
         $this->db->query($sql, [
+            $periodeId,
             strtoupper($data['kode']),
             $data['nama'],
             $data['tipe'],
@@ -76,7 +77,7 @@ class Kriteria {
         $id = $this->db->lastInsertId();
         
         // Recalculate ROC weights
-        $this->recalculateROC();
+        $this->recalculateROC($periodeId);
         
         return $id;
     }
@@ -100,27 +101,31 @@ class Kriteria {
      * Delete kriteria and reorder rankings
      */
     public function delete($id) {
-        $this->db->query("DELETE FROM kriteria WHERE id = ?", [$id]);
-        $this->reorderRankings();
-        $this->recalculateROC();
+        $k = $this->getById($id);
+        if ($k) {
+            $periodeId = $k['periode_id'];
+            $this->db->query("DELETE FROM kriteria WHERE id = ?", [$id]);
+            $this->reorderRankings($periodeId);
+            $this->recalculateROC($periodeId);
+        }
     }
 
     /**
      * Update ranking order from array of IDs
      * $order = [id1, id2, id3, ...] — position = ranking
      */
-    public function updateRankingOrder($order) {
+    public function updateRankingOrder($periodeId, $order) {
         foreach ($order as $rank => $id) {
-            $this->db->query("UPDATE kriteria SET ranking = ? WHERE id = ?", [$rank + 1, $id]);
+            $this->db->query("UPDATE kriteria SET ranking = ? WHERE id = ? AND periode_id = ?", [$rank + 1, $id, $periodeId]);
         }
-        $this->recalculateROC();
+        $this->recalculateROC($periodeId);
     }
 
     /**
      * Reorder rankings sequentially after deletion
      */
-    private function reorderRankings() {
-        $criteria = $this->db->query("SELECT id FROM kriteria WHERE status = 'aktif' ORDER BY ranking ASC")->fetchAll();
+    private function reorderRankings($periodeId) {
+        $criteria = $this->db->query("SELECT id FROM kriteria WHERE periode_id = ? AND status = 'aktif' ORDER BY ranking ASC", [$periodeId])->fetchAll();
         foreach ($criteria as $rank => $c) {
             $this->db->query("UPDATE kriteria SET ranking = ? WHERE id = ?", [$rank + 1, $c['id']]);
         }
@@ -129,17 +134,17 @@ class Kriteria {
     /**
      * Recalculate ROC weights based on current rankings
      */
-    public function recalculateROC() {
+    public function recalculateROC($periodeId) {
         require_once __DIR__ . '/ROC.php';
         $roc = new ROC();
-        $roc->calculateAndSave();
+        $roc->calculateAndSave($periodeId);
     }
 
     /**
      * Count active criteria
      */
-    public function countActive() {
-        $result = $this->db->query("SELECT COUNT(*) as total FROM kriteria WHERE status = 'aktif'")->fetch();
+    public function countActive($periodeId) {
+        $result = $this->db->query("SELECT COUNT(*) as total FROM kriteria WHERE periode_id = ? AND status = 'aktif'", [$periodeId])->fetch();
         return (int) $result['total'];
     }
 
@@ -150,14 +155,61 @@ class Kriteria {
         $kriteria = $this->getById($id);
         if (!$kriteria) return false;
         
+        $periodeId = $kriteria['periode_id'];
         $newStatus = ($kriteria['status'] === 'aktif') ? 'nonaktif' : 'aktif';
         $this->db->query("UPDATE kriteria SET status = ? WHERE id = ?", [$newStatus, $id]);
         
         if ($newStatus === 'nonaktif' || $newStatus === 'aktif') {
-            $this->reorderRankings();
-            $this->recalculateROC();
+            $this->reorderRankings($periodeId);
+            $this->recalculateROC($periodeId);
         }
         
         return $newStatus;
+    }
+
+    /**
+     * Copy criteria and sub-criteria from a source period to a target period
+     */
+    public function copyFromPeriode($sourcePeriodeId, $targetPeriodeId) {
+        // Hapus dulu jika target sudah ada (opsional, tapi disarankan agar bersih)
+        $this->db->query("DELETE FROM kriteria WHERE periode_id = ?", [$targetPeriodeId]);
+
+        $sourceCriteria = $this->getAll($sourcePeriodeId);
+        
+        foreach ($sourceCriteria as $sc) {
+            $sql = "INSERT INTO kriteria (periode_id, kode, nama, tipe, ranking, bobot, tipe_input, keterangan, status, created_at) 
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+            $this->db->query($sql, [
+                $targetPeriodeId,
+                $sc['kode'],
+                $sc['nama'],
+                $sc['tipe'],
+                $sc['ranking'],
+                $sc['bobot'],
+                $sc['tipe_input'],
+                $sc['keterangan'],
+                $sc['status'],
+                $sc['created_at']
+            ]);
+            $newCritId = $this->db->lastInsertId();
+
+            // Copy sub criteria
+            $subRules = $this->db->query("SELECT * FROM sub_kriteria WHERE kriteria_id = ?", [$sc['id']])->fetchAll();
+            foreach ($subRules as $sr) {
+                $subSql = "INSERT INTO sub_kriteria (kriteria_id, tipe_aturan, batas_bawah, batas_atas, teks, nilai) 
+                           VALUES (?, ?, ?, ?, ?, ?)";
+                $this->db->query($subSql, [
+                    $newCritId,
+                    $sr['tipe_aturan'],
+                    $sr['batas_bawah'],
+                    $sr['batas_atas'],
+                    $sr['teks'],
+                    $sr['nilai']
+                ]);
+            }
+        }
+        
+        // Recalculate just to be sure
+        $this->recalculateROC($targetPeriodeId);
     }
 }

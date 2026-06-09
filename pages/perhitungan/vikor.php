@@ -1,7 +1,8 @@
 <?php
 // pages/perhitungan/vikor.php
 require_once __DIR__ . '/../../includes/header.php';
-$auth->checkAccess(['admin', 'petugas', 'pimpinan']);
+$auth->checkAccess(['admin', 'pimpinan']);
+
 
 require_once __DIR__ . '/../../classes/Periode.php';
 require_once __DIR__ . '/../../classes/NilaiAlternatif.php';
@@ -11,8 +12,7 @@ $periodeModel = new Periode();
 $nilaiModel = new NilaiAlternatif();
 $vikorModel = new VIKOR();
 
-$activePeriodes = $periodeModel->getActive();
-$selectedPeriodeId = $_GET['periode_id'] ?? ($activePeriodes[0]['id'] ?? null);
+$selectedPeriodeId = $globalPeriodeId ?? null;
 
 $isDataLengkap = false;
 $result = null;
@@ -25,7 +25,7 @@ if ($selectedPeriodeId) {
 }
 
 // Handle Save Results
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_vikor'])) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_vikor']) && !$isArsip) {
     if ($result && $selectedPeriodeId) {
         $vikorModel->saveResults($selectedPeriodeId, $result['hasil']);
         $periodeInfo = $periodeModel->getById($selectedPeriodeId);
@@ -36,7 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_vikor'])) {
     }
 }
 
-$isReadOnly = ($role === 'pimpinan');
+$isReadOnly = ($role === 'pimpinan' || $isArsip);
 ?>
 
 <div class="page-header">
@@ -59,33 +59,14 @@ $isReadOnly = ($role === 'pimpinan');
     <div class="alert alert-success"><i class="fas fa-check-circle"></i> Hasil perhitungan VIKOR berhasil disimpan.</div>
 <?php endif; ?>
 
-<!-- Filter Periode -->
-<div class="card mb-4">
-    <div class="card-body" style="padding: 15px 25px;">
-        <form method="GET" class="filter-form">
-            <div class="filter-group">
-                <label><i class="fas fa-calendar-alt"></i> Pilih Periode:</label>
-                <select name="periode_id" class="form-control form-control-sm" onchange="this.form.submit()">
-                    <?php if (empty($activePeriodes)): ?>
-                        <option value="">-- Tidak ada periode aktif --</option>
-                    <?php else: ?>
-                        <?php foreach ($activePeriodes as $p): ?>
-                            <option value="<?= $p['id'] ?>" <?= $selectedPeriodeId == $p['id'] ? 'selected' : '' ?>>
-                                <?= htmlspecialchars($p['nama']) ?>
-                            </option>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
-                </select>
-            </div>
-        </form>
-    </div>
-</div>
+<!-- Periode dipilih dari header global -->
+
 
 <?php if ($selectedPeriodeId && !$isDataLengkap): ?>
     <div class="alert alert-danger">
         <i class="fas fa-exclamation-triangle"></i> 
-        <strong>Peringatan!</strong> Data matriks nilai belum lengkap untuk periode ini. 
-        Pastikan semua alternatif memiliki nilai untuk semua kriteria aktif. 
+        <strong>Peringatan!</strong> Data matriks nilai belum ada yang lengkap dinilai untuk periode ini. 
+        Pastikan minimal ada 1 (satu) orang calon penerima (alternatif) yang telah diisi semua nilainya. 
         <a href="../nilai/index.php?periode_id=<?= $selectedPeriodeId ?>" class="alert-link" style="text-decoration: underline;">Pergi ke Input Nilai</a>
     </div>
 <?php elseif ($result): ?>
@@ -95,7 +76,7 @@ $isReadOnly = ($role === 'pimpinan');
         <div class="card-header"><h3 class="card-title">1. Matriks Keputusan (X) & Nilai f* / f-</h3></div>
         <div class="card-body">
             <div class="table-responsive">
-                <table class="table table-bordered">
+                <table class="table table-bordered datatable">
                     <thead style="background: var(--bg-main);">
                         <tr>
                             <th>Alternatif</th>
@@ -113,21 +94,23 @@ $isReadOnly = ($role === 'pimpinan');
                             <?php endforeach; ?>
                         </tr>
                         <?php endforeach; ?>
-                        <!-- f* Row -->
-                        <tr style="background: #F0FDF4; font-weight: bold;">
-                            <td>f* (Terbaik)</td>
-                            <?php foreach ($result['kriteria'] as $k): ?>
-                                <td style="text-align: center;"><?= $result['f_star'][$k['id']] ?></td>
-                            <?php endforeach; ?>
-                        </tr>
-                        <!-- f- Row -->
-                        <tr style="background: #FEF2F2; font-weight: bold;">
-                            <td>f- (Terburuk)</td>
-                            <?php foreach ($result['kriteria'] as $k): ?>
-                                <td style="text-align: center;"><?= $result['f_min'][$k['id']] ?></td>
-                            <?php endforeach; ?>
-                        </tr>
-                    </tbody>
+                            </tbody>
+                            <tfoot>
+                                <!-- f* Row -->
+                                <tr style="background: #F0FDF4; font-weight: bold;">
+                                    <td>f* (Terbaik)</td>
+                                    <?php foreach ($result['kriteria'] as $k): ?>
+                                        <td style="text-align: center;"><?= $result['f_star'][$k['id']] ?></td>
+                                    <?php endforeach; ?>
+                                </tr>
+                                <!-- f- Row -->
+                                <tr style="background: #FEF2F2; font-weight: bold;">
+                                    <td>f- (Terburuk)</td>
+                                    <?php foreach ($result['kriteria'] as $k): ?>
+                                        <td style="text-align: center;"><?= $result['f_min'][$k['id']] ?></td>
+                                    <?php endforeach; ?>
+                                </tr>
+                            </tfoot>
                 </table>
             </div>
         </div>
@@ -138,7 +121,7 @@ $isReadOnly = ($role === 'pimpinan');
         <div class="card-header"><h3 class="card-title">2. Nilai Utility (S) dan Regret (R)</h3></div>
         <div class="card-body">
             <div class="table-responsive">
-                <table class="table table-bordered">
+                <table class="table table-bordered datatable">
                     <thead style="background: var(--bg-main);">
                         <tr>
                             <th>Alternatif</th>
@@ -154,18 +137,19 @@ $isReadOnly = ($role === 'pimpinan');
                             <td style="text-align: center; font-weight: bold;"><?= round($h['r'], 5) ?></td>
                         </tr>
                         <?php endforeach; ?>
-                        
-                        <tr style="background: #F8FAFC;">
-                            <td><strong>Nilai Terbaik (Minimum)</strong></td>
-                            <td style="text-align: center; color: green; font-weight:bold;">S* = <?= round($result['s_star'], 5) ?></td>
-                            <td style="text-align: center; color: green; font-weight:bold;">R* = <?= round($result['r_star'], 5) ?></td>
-                        </tr>
-                        <tr style="background: #F8FAFC;">
-                            <td><strong>Nilai Terburuk (Maksimum)</strong></td>
-                            <td style="text-align: center; color: red; font-weight:bold;">S- = <?= round($result['s_min'], 5) ?></td>
-                            <td style="text-align: center; color: red; font-weight:bold;">R- = <?= round($result['r_min'], 5) ?></td>
-                        </tr>
-                    </tbody>
+                            </tbody>
+                            <tfoot>
+                                <tr style="background: #F8FAFC;">
+                                    <td><strong>Nilai Terbaik (Minimum)</strong></td>
+                                    <td style="text-align: center; color: green; font-weight:bold;">S* = <?= round($result['s_star'], 5) ?></td>
+                                    <td style="text-align: center; color: green; font-weight:bold;">R* = <?= round($result['r_star'], 5) ?></td>
+                                </tr>
+                                <tr style="background: #F8FAFC;">
+                                    <td><strong>Nilai Terburuk (Maksimum)</strong></td>
+                                    <td style="text-align: center; color: red; font-weight:bold;">S- = <?= round($result['s_min'], 5) ?></td>
+                                    <td style="text-align: center; color: red; font-weight:bold;">R- = <?= round($result['r_min'], 5) ?></td>
+                                </tr>
+                            </tfoot>
                 </table>
             </div>
         </div>
@@ -180,7 +164,7 @@ $isReadOnly = ($role === 'pimpinan');
             </div>
             
             <div class="table-responsive">
-                <table class="table table-bordered">
+                <table class="table table-bordered datatable">
                     <thead style="background: var(--bg-main);">
                         <tr>
                             <th>Alternatif</th>

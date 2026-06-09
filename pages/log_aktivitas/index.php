@@ -22,9 +22,9 @@ $logs = $db->query("
 </div>
 
 <div class="card">
-    <div class="card-body p-0">
+    <div class="card-body">
         <div class="table-responsive">
-            <table class="table table-hover table-striped">
+            <table class="table table-hover table-striped" id="tableLog">
                 <thead style="background: #f8fafc;">
                     <tr>
                         <th width="15%">Waktu</th>
@@ -68,5 +68,17 @@ $logs = $db->query("
         </div>
     </div>
 </div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    if (document.getElementById("tableLog")) {
+        new simpleDatatables.DataTable("#tableLog", {
+            searchable: true,
+            fixedHeight: false,
+            perPage: 15
+        });
+    }
+});
+</script>
 
 <?php require_once __DIR__ . '/../../includes/footer.php'; ?>

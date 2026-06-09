@@ -9,8 +9,29 @@ require_once __DIR__ . '/../../classes/ROC.php';
 $kriteria = new Kriteria();
 $roc = new ROC();
 
-$dataKriteria = $kriteria->getAll();
-$isReadOnly = ($role === 'pimpinan');
+// Handle copy action
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'copy_criteria') {
+    $sourcePeriodeId = (int)$_POST['source_periode_id'];
+    $kriteria->copyFromPeriode($sourcePeriodeId, $globalPeriodeId);
+    header("Location: index.php?msg=copied");
+    exit;
+}
+
+$dataKriteria = $kriteria->getAll($globalPeriodeId);
+$isReadOnly = ($role === 'pimpinan' || $isArsip);
+
+// Fetch other periods for copying
+$availablePeriods = [];
+if (empty($dataKriteria) && !$isReadOnly) {
+    require_once __DIR__ . '/../../classes/Periode.php';
+    $periodeModel = new Periode();
+    $allPeriods = $periodeModel->getAll();
+    foreach ($allPeriods as $p) {
+        if ($p['id'] != $globalPeriodeId) {
+            $availablePeriods[] = $p;
+        }
+    }
+}
 
 // Handle messages
 $msg = $_GET['msg'] ?? '';
@@ -39,10 +60,28 @@ $error = $_GET['error'] ?? '';
     <div class="alert alert-success"><i class="fas fa-check-circle"></i> Kriteria berhasil dihapus & ranking diperbarui.</div>
 <?php elseif ($msg === 'ranking_updated'): ?>
     <div class="alert alert-success"><i class="fas fa-check-circle"></i> Urutan ranking & bobot ROC berhasil diperbarui.</div>
+<?php elseif ($msg === 'copied'): ?>
+    <div class="alert alert-success"><i class="fas fa-check-circle"></i> Kriteria dan aturan penilaian berhasil disalin dari periode lain.</div>
 <?php endif; ?>
 
 <?php if ($error === 'has_nilai'): ?>
     <div class="alert alert-danger"><i class="fas fa-exclamation-circle"></i> Kriteria tidak dapat dihapus karena masih memiliki data nilai.</div>
+<?php endif; ?>
+
+<?php if (empty($dataKriteria) && !$isReadOnly): ?>
+    <div class="card" style="border-left: 4px solid var(--primary); background-color: #f8fafc; margin-bottom: 20px;">
+        <div class="card-body">
+            <h4><i class="fas fa-info-circle text-primary"></i> Belum Ada Kriteria</h4>
+            <p class="text-muted">Periode ini belum memiliki kriteria penilaian. Anda dapat menambahkan kriteria baru atau menyalin kriteria beserta aturan penilaiannya dari periode lain.</p>
+            <?php if (!empty($availablePeriods)): ?>
+                <button type="button" class="btn btn-success mt-2" onclick="document.getElementById('copyModal').style.display='flex'">
+                    <i class="fas fa-copy"></i> Salin Kriteria dari Periode Lain
+                </button>
+            <?php else: ?>
+                <p class="text-muted mt-2"><em>Tidak ada periode lain yang tersedia untuk disalin.</em></p>
+            <?php endif; ?>
+        </div>
+    </div>
 <?php endif; ?>
 
 <!-- ROC Weight Summary Card -->
@@ -148,11 +187,47 @@ $error = $_GET['error'] ?? '';
                     </tr>
                     <?php endforeach; ?>
                     <?php if (empty($dataKriteria)): ?>
-                    <tr><td colspan="8" style="text-align:center;">Belum ada kriteria.</td></tr>
+                    <tr><td colspan="<?= $isReadOnly ? '7' : '8' ?>" style="text-align:center; padding: 30px 10px; color: #64748b;">
+                        <i class="fas fa-folder-open" style="font-size: 32px; color: #cbd5e1; margin-bottom: 10px;"></i><br>
+                        Belum ada kriteria di periode ini.
+                    </td></tr>
                     <?php endif; ?>
                 </tbody>
             </table>
         </div>
+    </div>
+</div>
+
+<!-- Modal Copy Criteria -->
+<div class="custom-modal-overlay" id="copyModal" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.5); z-index:1000; align-items:center; justify-content:center;">
+    <div class="custom-modal" style="background:#fff; width:400px; max-width:90%; border-radius:8px; box-shadow:0 4px 15px rgba(0,0,0,0.2);">
+        <div style="padding:15px 20px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center;">
+            <h5 style="margin:0; font-size:16px; font-weight:600;"><i class="fas fa-copy text-primary"></i> Salin Kriteria</h5>
+            <button type="button" onclick="document.getElementById('copyModal').style.display='none'" style="background:none; border:none; font-size:20px; cursor:pointer; color:#64748b;">&times;</button>
+        </div>
+        <form method="POST" action="index.php">
+            <div style="padding:20px;">
+                <input type="hidden" name="action" value="copy_criteria">
+                <div class="form-group">
+                    <label style="font-weight:600; font-size:13px; margin-bottom:8px; display:block;">Pilih Periode Sumber</label>
+                    <select name="source_periode_id" class="form-control" required style="width:100%;">
+                        <option value="">-- Pilih Periode --</option>
+                        <?php foreach ($availablePeriods as $p): ?>
+                            <option value="<?= $p['id'] ?>">
+                                <?= htmlspecialchars($p['nama']) ?> (<?= $p['bulan'] ?>/<?= $p['tahun'] ?>) - <?= ucfirst($p['status']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="alert alert-warning mt-3" style="font-size:12px; margin-bottom:0;">
+                    <i class="fas fa-exclamation-triangle"></i> Semua kriteria dan aturan penilaian dari periode yang dipilih akan disalin ke periode saat ini.
+                </div>
+            </div>
+            <div style="padding:15px 20px; border-top:1px solid #e2e8f0; text-align:right; background:#f8fafc; border-radius:0 0 8px 8px;">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('copyModal').style.display='none'">Batal</button>
+                <button type="submit" class="btn btn-primary btn-sm">Salin Kriteria</button>
+            </div>
+        </form>
     </div>
 </div>
 

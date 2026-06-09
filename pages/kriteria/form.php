@@ -7,6 +7,12 @@ require_once __DIR__ . '/../../classes/Kriteria.php';
 
 $kriteriaModel = new Kriteria();
 $error = '';
+// Block if Arsip
+$isReadOnly = ($role === 'pimpinan' || $isArsip);
+if ($isReadOnly) {
+    die("Akses ditolak. Periode ini berstatus arsip atau Anda tidak memiliki akses.");
+}
+
 $isEdit = false;
 $data = [
     'kode' => '',
@@ -20,8 +26,8 @@ $data = [
 if (isset($_GET['id'])) {
     $isEdit = true;
     $data = $kriteriaModel->getById($_GET['id']);
-    if (!$data) {
-        die("Kriteria tidak ditemukan.");
+    if (!$data || $data['periode_id'] != $globalPeriodeId) {
+        die("Kriteria tidak ditemukan atau tidak sesuai dengan periode aktif.");
     }
 }
 
@@ -38,16 +44,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Validation
     if (empty($inputData['kode']) || empty($inputData['nama']) || empty($inputData['tipe'])) {
         $error = 'Kode, Nama, dan Tipe wajib diisi.';
-    } elseif ($kriteriaModel->isKodeExists($inputData['kode'], $isEdit ? $_GET['id'] : null)) {
-        $error = 'Kode kriteria sudah digunakan!';
+    } elseif ($kriteriaModel->isKodeExists($globalPeriodeId, $inputData['kode'], $isEdit ? $_GET['id'] : null)) {
+        $error = 'Kode kriteria sudah digunakan pada periode ini!';
     } else {
         if ($isEdit) {
             $kriteriaModel->update($_GET['id'], $inputData);
-            $auth->logActivity($_SESSION['user_id'], 'Perbarui Kriteria', "Memperbarui data kriteria: $nama ($kode)");
+            $auth->logActivity($_SESSION['user_id'], 'Perbarui Kriteria', "Memperbarui data kriteria: {$inputData['nama']} ({$inputData['kode']})");
             header("Location: index.php?msg=updated");
         } else {
-            $newId = $kriteriaModel->create($inputData);
-            $auth->logActivity($_SESSION['user_id'], 'Tambah Kriteria', "Menambahkan kriteria baru: $nama ($kode)");
+            $newId = $kriteriaModel->create($globalPeriodeId, $inputData);
+            $auth->logActivity($_SESSION['user_id'], 'Tambah Kriteria', "Menambahkan kriteria baru: {$inputData['nama']} ({$inputData['kode']})");
             header("Location: index.php?msg=created");
         }
         exit;

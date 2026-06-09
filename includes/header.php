@@ -26,6 +26,17 @@ if (!isset($_SESSION['active_periode_id']) && !empty($allPeriodes)) {
 }
 
 $globalPeriodeId = $_SESSION['active_periode_id'] ?? null;
+$isArsip = false;
+if ($globalPeriodeId === 'all') {
+    $isArsip = true;
+} elseif ($globalPeriodeId) {
+    foreach ($allPeriodes as $p) {
+        if ($p['id'] == $globalPeriodeId && $p['status'] === 'arsip') {
+            $isArsip = true;
+            break;
+        }
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -35,7 +46,8 @@ $globalPeriodeId = $_SESSION['active_periode_id'] ?? null;
     <title><?= APP_NAME ?></title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="<?= base_url('assets/css/style.css') ?>">
+    <link href="<?= base_url('assets/plugins/simple-datatables/style.css') ?>" rel="stylesheet" type="text/css">
+    <link rel="stylesheet" href="<?= base_url('assets/css/style.css') ?>?v=<?= time() ?>">
 </head>
 <body>
     <div class="wrapper">
@@ -55,6 +67,7 @@ $globalPeriodeId = $_SESSION['active_periode_id'] ?? null;
                             <?php if (empty($allPeriodes)): ?>
                                 <option value="">-- Buat Periode --</option>
                             <?php else: ?>
+                                <option value="all" <?= $globalPeriodeId === 'all' ? 'selected' : '' ?>>Semua Periode</option>
                                 <?php foreach ($allPeriodes as $p): ?>
                                     <option value="<?= $p['id'] ?>" <?= $globalPeriodeId == $p['id'] ? 'selected' : '' ?>>
                                         <?= htmlspecialchars($p['nama']) ?> (<?= ucfirst($p['status']) ?>)

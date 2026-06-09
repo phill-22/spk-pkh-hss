@@ -31,4 +31,31 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         }, 5000);
     }
+
+    // Initialize simple-datatables
+    if (typeof simpleDatatables !== 'undefined') {
+        const dataTables = document.querySelectorAll('.datatable');
+        dataTables.forEach(table => {
+            const dt = new simpleDatatables.DataTable(table, {
+                perPageSelect: [10, 25, 50, 100],
+                labels: {
+                    placeholder: "Cari data...",
+                    perPage: "data per halaman",
+                    noRows: "Tidak ada data yang ditemukan",
+                    info: "Menampilkan {start} sampai {end} dari {rows} data"
+                }
+            });
+            
+            // Add sorting tooltips to headers
+            dt.on('datatable.init', () => {
+                const wrapper = table.closest('.datatable-wrapper') || table.closest('.dataTable-wrapper');
+                if (wrapper) {
+                    const headers = wrapper.querySelectorAll('th');
+                    headers.forEach(th => {
+                        th.setAttribute('title', 'Klik untuk urutkan: Angka (Terkecil ↔ Terbesar) | Teks (A-Z / Terbaru ↔ Terlawas)');
+                    });
+                }
+            });
+        });
+    }
 });

@@ -17,7 +17,7 @@ class SAW {
      * Returns detailed step-by-step arrays
      */
     public function calculate($periodeId) {
-        $matriks = $this->nilaiModel->getMatriksByPeriode($periodeId);
+        $matriks = $this->nilaiModel->getMatriksByPeriode($periodeId, true);
         $kriteria = $matriks['kriteria'];
         $data = $matriks['data'];
 

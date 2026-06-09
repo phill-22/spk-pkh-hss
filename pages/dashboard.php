@@ -12,6 +12,7 @@ $totalAlternatif = 0;
 $totalDisetujui = 0;
 $totalDitolak = 0;
 $totalMenunggu = 0;
+$totalSurveiUlang = 0;
 $akurasiSAW = 0;
 $akurasiVIKOR = 0;
 $latestActivities = [];
@@ -61,18 +62,21 @@ if ($periodeId) {
     foreach ($vStats as $st) {
         if ($st['status'] === 'disetujui') $totalDisetujui = $st['c'];
         if ($st['status'] === 'ditolak') $totalDitolak = $st['c'];
+        if ($st['status'] === 'survei_ulang') $totalSurveiUlang = $st['c'];
     }
-    // Any alternative that hasn't been approved or rejected is considered waiting
-    $totalMenunggu = $totalAlternatif - ($totalDisetujui + $totalDitolak);
+    // Any alternative that hasn't been approved or rejected or survei_ulang is considered waiting
+    $totalMenunggu = $totalAlternatif - ($totalDisetujui + $totalDitolak + $totalSurveiUlang);
     if ($totalMenunggu < 0) $totalMenunggu = 0; // fallback
 
     // Calculate percentages for chart labels
     $pctDisetujui = $totalAlternatif > 0 ? round(($totalDisetujui / $totalAlternatif) * 100) : 0;
     $pctDitolak = $totalAlternatif > 0 ? round(($totalDitolak / $totalAlternatif) * 100) : 0;
+    $pctSurveiUlang = $totalAlternatif > 0 ? round(($totalSurveiUlang / $totalAlternatif) * 100) : 0;
     $pctMenunggu = $totalAlternatif > 0 ? round(($totalMenunggu / $totalAlternatif) * 100) : 0;
     
     $labelDisetujui = "Disetujui $pctDisetujui% (Jumlah $totalDisetujui)";
     $labelDitolak = "Ditolak $pctDitolak% (Jumlah $totalDitolak)";
+    $labelSurveiUlang = "Survei Ulang $pctSurveiUlang% (Jumlah $totalSurveiUlang)";
     $labelMenunggu = "Menunggu $pctMenunggu% (Jumlah $totalMenunggu)";
 
     // Akurasi (Exact Match) from evaluasi
@@ -90,6 +94,13 @@ if ($periodeId) {
         ORDER BY l.created_at DESC 
         LIMIT 5
     ")->fetchAll();
+    $top5Calon = $db->query("
+        SELECT id, nik, nama_kk, alamat 
+        FROM alternatif 
+        WHERE periode_id = ?
+        ORDER BY id DESC
+        LIMIT 5
+    ", [$periodeId])->fetchAll();
 }
 ?>
 
@@ -100,6 +111,38 @@ if ($periodeId) {
     </div>
 </div>
 
+<style>
+.dashboard-widget-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 20px;
+    margin-bottom: 25px;
+}
+@media (max-width: 1200px) {
+    .dashboard-widget-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 768px) {
+    .dashboard-widget-grid { grid-template-columns: 1fr; }
+}
+
+.dashboard-chart-grid {
+    display: grid;
+    grid-template-columns: 1fr 2fr;
+    gap: 20px;
+    margin-bottom: 25px;
+}
+@media (max-width: 992px) {
+    .dashboard-chart-grid { grid-template-columns: 1fr; }
+}
+
+.dashboard-full-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 20px;
+    margin-bottom: 25px;
+}
+</style>
+
 <?php if (!$periodeId): ?>
     <div class="alert alert-warning">
         <i class="fas fa-exclamation-triangle"></i> Belum ada periode aktif. Silakan buat periode penilaian terlebih dahulu di menu <strong>Periode</strong>.
@@ -107,165 +150,204 @@ if ($periodeId) {
 <?php else: ?>
 
     <!-- WIDGET CARDS -->
-    <div class="row">
+    <div class="dashboard-widget-grid">
         <!-- Total Calon -->
-        <div class="col-md-3 mb-4">
-            <div class="card" style="border-left: 4px solid var(--primary); height: 100%;">
-                <div class="card-body">
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <div>
-                            <p style="color: var(--text-muted); font-size: 12px; margin-bottom: 5px; font-weight: 600; text-transform: uppercase;">Total Calon Penerima</p>
-                            <h3 style="margin: 0; font-size: 28px; color: var(--text-dark);"><?= $totalAlternatif ?> <span style="font-size: 14px; font-weight: normal; color: var(--text-muted);">KK</span></h3>
-                        </div>
-                        <div style="background: var(--primary-pale); color: var(--primary); width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px;">
-                            <i class="fas fa-users"></i>
-                        </div>
+        <div class="card" style="border-left: 4px solid var(--primary); height: 100%;">
+            <div class="card-body">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <p style="color: var(--text-muted); font-size: 12px; margin-bottom: 5px; font-weight: 600; text-transform: uppercase;">Total Calon Penerima</p>
+                        <h3 style="margin: 0; font-size: 28px; color: var(--text-dark);"><?= $totalAlternatif ?> <span style="font-size: 14px; font-weight: normal; color: var(--text-muted);">KK</span></h3>
+                    </div>
+                    <div style="background: var(--primary-pale); color: var(--primary); width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px;">
+                        <i class="fas fa-users"></i>
                     </div>
                 </div>
             </div>
         </div>
 
         <!-- Disetujui -->
-        <div class="col-md-3 mb-4">
-            <div class="card" style="border-left: 4px solid var(--success); height: 100%;">
-                <div class="card-body">
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <div>
-                            <p style="color: var(--text-muted); font-size: 12px; margin-bottom: 5px; font-weight: 600; text-transform: uppercase;">Disetujui Pimpinan</p>
-                            <h3 style="margin: 0; font-size: 28px; color: var(--text-dark);"><?= $totalDisetujui ?></h3>
-                        </div>
-                        <div style="background: #ECFDF5; color: var(--success); width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px;">
-                            <i class="fas fa-check-circle"></i>
-                        </div>
+        <div class="card" style="border-left: 4px solid var(--success); height: 100%;">
+            <div class="card-body">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <p style="color: var(--text-muted); font-size: 12px; margin-bottom: 5px; font-weight: 600; text-transform: uppercase;">Disetujui Pimpinan</p>
+                        <h3 style="margin: 0; font-size: 28px; color: var(--text-dark);"><?= $totalDisetujui ?></h3>
+                    </div>
+                    <div style="background: #ECFDF5; color: var(--success); width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px;">
+                        <i class="fas fa-check-circle"></i>
                     </div>
                 </div>
             </div>
         </div>
 
         <!-- Menunggu / Ditolak -->
-        <div class="col-md-3 mb-4">
-            <div class="card" style="border-left: 4px solid var(--warning); height: 100%;">
-                <div class="card-body">
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <div>
-                            <p style="color: var(--text-muted); font-size: 12px; margin-bottom: 5px; font-weight: 600; text-transform: uppercase;">Menunggu Verifikasi</p>
-                            <h3 style="margin: 0; font-size: 28px; color: var(--text-dark);"><?= $totalMenunggu ?></h3>
-                        </div>
-                        <div style="background: #FFFBEB; color: var(--warning); width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px;">
-                            <i class="fas fa-hourglass-half"></i>
-                        </div>
+        <div class="card" style="border-left: 4px solid var(--warning); height: 100%;">
+            <div class="card-body">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <p style="color: var(--text-muted); font-size: 12px; margin-bottom: 5px; font-weight: 600; text-transform: uppercase;">Menunggu Verifikasi</p>
+                        <h3 style="margin: 0; font-size: 28px; color: var(--text-dark);"><?= $totalMenunggu ?></h3>
+                    </div>
+                    <div style="background: #FFFBEB; color: var(--warning); width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px;">
+                        <i class="fas fa-hourglass-half"></i>
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- Akurasi Sistem -->
-        <div class="col-md-3 mb-4">
-            <div class="card" style="border-left: 4px solid var(--info); height: 100%;">
-                <div class="card-body">
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <div>
-                            <p style="color: var(--text-muted); font-size: 12px; margin-bottom: 5px; font-weight: 600; text-transform: uppercase;">Akurasi VIKOR</p>
-                            <h3 style="margin: 0; font-size: 28px; color: var(--text-dark);"><?= $akurasiVIKOR ?>%</h3>
-                        </div>
-                        <div style="background: #EFF6FF; color: var(--info); width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px;">
-                            <i class="fas fa-bullseye"></i>
-                        </div>
+        <!-- Survei Ulang (Menggantikan Akurasi VIKOR) -->
+        <div class="card" style="border-left: 4px solid var(--info); height: 100%;">
+            <div class="card-body">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <p style="color: var(--text-muted); font-size: 12px; margin-bottom: 5px; font-weight: 600; text-transform: uppercase;">Survei Ulang</p>
+                        <h3 style="margin: 0; font-size: 28px; color: var(--text-dark);"><?= $totalSurveiUlang ?></h3>
+                    </div>
+                    <div style="background: #EFF6FF; color: var(--info); width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px;">
+                        <i class="fas fa-redo"></i>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- CHARTS & LOGS -->
-    <div class="row">
+    <!-- CHARTS (Hanya Pimpinan & Admin) -->
+    <?php if ($role === 'pimpinan' || $role === 'admin'): ?>
+    <div class="dashboard-chart-grid">
         <!-- Doughnut Chart: Status Kelayakan -->
-        <div class="col-md-4 mb-4">
-            <div class="card" style="height: 100%;">
-                <div class="card-header">
-                    <h3 class="card-title"><i class="fas fa-chart-pie"></i> Status Verifikasi</h3>
-                </div>
-                <div class="card-body" style="display:flex; align-items:center; justify-content:center;">
-                    <canvas id="statusChart" height="250"></canvas>
-                </div>
+        <div class="card" style="height: 100%;">
+            <div class="card-header">
+                <h3 class="card-title"><i class="fas fa-chart-pie"></i> Status Verifikasi</h3>
+            </div>
+            <div class="card-body" style="display:flex; align-items:center; justify-content:center;">
+                <canvas id="statusChart" height="250"></canvas>
             </div>
         </div>
 
         <!-- Bar Chart: Akurasi Sistem -->
-        <div class="col-md-8 mb-4">
-            <div class="card" style="height: 100%;">
-                <div class="card-header">
-                    <h3 class="card-title"><i class="fas fa-chart-bar"></i> Perbandingan Akurasi Sistem</h3>
-                </div>
-                <div class="card-body">
-                    <canvas id="akurasiChart" height="120"></canvas>
-                </div>
+        <div class="card" style="height: 100%;">
+            <div class="card-header">
+                <h3 class="card-title"><i class="fas fa-chart-bar"></i> Perbandingan Akurasi Sistem</h3>
+            </div>
+            <div class="card-body">
+                <canvas id="akurasiChart" height="250"></canvas>
             </div>
         </div>
     </div>
+    <?php endif; ?>
 
-    <div class="row">
+    <div class="dashboard-full-grid">
         <!-- Chart Trend Calon Penerima (Filter Per Tahun) -->
-        <div class="col-md-12 mb-4">
-            <div class="card">
-                <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
-                    <h3 class="card-title"><i class="fas fa-chart-line"></i> Statistik Calon Penerima</h3>
-                    <form method="GET" action="" style="display: flex; gap: 10px; align-items: center; margin: 0;">
-                        <label for="trend_tahun" style="margin: 0; font-size: 13px; color: var(--text-muted);">Tahun:</label>
-                        <select name="trend_tahun" id="trend_tahun" class="form-control" style="width: auto; padding: 4px 30px 4px 10px; height: 32px; font-size: 13px;" onchange="this.form.submit()">
-                            <?php foreach($tahunList as $thn): ?>
-                                <option value="<?= $thn['tahun'] ?>" <?= $trendTahun == $thn['tahun'] ? 'selected' : '' ?>><?= $thn['tahun'] ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </form>
-                </div>
-                <div class="card-body">
-                    <canvas id="trendChart" height="80"></canvas>
-                </div>
+        <div class="card">
+            <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                <h3 class="card-title"><i class="fas fa-chart-line"></i> Statistik Calon Penerima</h3>
+                <form method="GET" action="" style="display: flex; gap: 10px; align-items: center; margin: 0;">
+                    <label for="trend_tahun" style="margin: 0; font-size: 13px; color: var(--text-muted);">Tahun:</label>
+                    <select name="trend_tahun" id="trend_tahun" class="form-control" style="width: auto; padding: 4px 30px 4px 10px; height: 32px; font-size: 13px;" onchange="this.form.submit()">
+                        <?php foreach($tahunList as $thn): ?>
+                            <option value="<?= $thn['tahun'] ?>" <?= $trendTahun == $thn['tahun'] ? 'selected' : '' ?>><?= $thn['tahun'] ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </form>
+            </div>
+            <div class="card-body">
+                <canvas id="trendChart" height="250"></canvas>
             </div>
         </div>
     </div>
 
-    <div class="row">
-        <!-- Log Aktivitas -->
-        <div class="col-md-12 mb-4">
-            <div class="card">
-                <div class="card-header">
-                    <h3 class="card-title"><i class="fas fa-history"></i> Aktivitas Terbaru</h3>
-                    <?php if($role === 'admin'): ?>
-                    <a href="<?= base_url('pages/log_aktivitas/index.php') ?>" class="btn btn-sm btn-outline-secondary" style="float: right;">Lihat Semua</a>
-                    <?php endif; ?>
-                </div>
-                <div class="card-body p-0">
-                    <div class="table-responsive">
-                        <table class="table">
-                            <thead>
-                                <tr>
-                                    <th>Waktu</th>
-                                    <th>User</th>
-                                    <th>Modul / Aksi</th>
-                                    <th>Keterangan</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php if(empty($latestActivities)): ?>
-                                    <tr><td colspan="4" class="text-center">Belum ada aktivitas.</td></tr>
-                                <?php else: ?>
-                                    <?php foreach($latestActivities as $log): ?>
-                                        <tr>
-                                            <td style="white-space:nowrap; font-size:12px;"><?= date('d M Y H:i', strtotime($log['created_at'])) ?></td>
-                                            <td><strong><?= htmlspecialchars($log['nama_lengkap']) ?></strong></td>
-                                            <td><span class="badge" style="background:#e2e8f0; color:#475569;"><?= htmlspecialchars($log['aksi'] ?? '') ?></span></td>
-                                            <td><?= htmlspecialchars($log['keterangan'] ?? '') ?></td>
-                                        </tr>
-                                    <?php endforeach; ?>
-                                <?php endif; ?>
-                            </tbody>
-                        </table>
-                    </div>
+    <div class="dashboard-full-grid" style="grid-template-columns: 1fr; <?php if ($role === 'admin') echo 'display: grid; grid-template-columns: 1fr 1fr;'; ?>">
+        <!-- Top 5 Calon Terbaru -->
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title"><i class="fas fa-users"></i> Top 5 Calon Penerima Terbaru</h3>
+                <a href="<?= base_url('pages/alternatif/index.php') ?>" class="btn btn-sm btn-outline-primary">Lihat Semua</a>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover table-striped mb-0">
+                        <thead style="background: #f8fafc;">
+                            <tr>
+                                <th>NIK</th>
+                                <th>Nama KK</th>
+                                <th>Alamat</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php if(empty($top5Calon)): ?>
+                                <tr><td colspan="3" class="text-center">Belum ada data calon.</td></tr>
+                            <?php else: ?>
+                                <?php foreach($top5Calon as $calon): ?>
+                                    <tr>
+                                        <td><code><?= htmlspecialchars($calon['nik']) ?></code></td>
+                                        <td><strong><?= htmlspecialchars($calon['nama_kk']) ?></strong></td>
+                                        <td>
+                                            <span class="text-truncate" style="max-width:200px; display:inline-block;" title="<?= htmlspecialchars($calon['alamat']) ?>">
+                                                <?= htmlspecialchars($calon['alamat']) ?>
+                                            </span>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
                 </div>
             </div>
         </div>
+
+        <!-- Log Aktivitas (Hanya Admin) -->
+        <?php if ($role === 'admin'): ?>
+        <div class="card">
+            <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+                <h3 class="card-title"><i class="fas fa-history"></i> Aktivitas Terbaru</h3>
+                <?php if($role === 'admin'): ?>
+                <a href="<?= base_url('pages/log_aktivitas/index.php') ?>" class="btn btn-sm btn-outline-secondary">Lihat Semua</a>
+                <?php endif; ?>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover table-striped">
+                        <thead>
+                            <tr>
+                                <th>Waktu</th>
+                                <th>User</th>
+                                <th>Modul / Aksi</th>
+                                <th>Keterangan</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php if(empty($latestActivities)): ?>
+                                <tr><td colspan="4" class="text-center">Belum ada aktivitas.</td></tr>
+                            <?php else: ?>
+                                <?php foreach($latestActivities as $log): ?>
+                                    <tr>
+                                        <td style="white-space:nowrap; font-size:13px; color:#475569;"><?= date('d M Y H:i', strtotime($log['created_at'])) ?></td>
+                                        <td><strong><?= htmlspecialchars($log['nama_lengkap']) ?></strong></td>
+                                        <td>
+                                            <?php
+                                                $aksi = strtoupper($log['aksi'] ?? '');
+                                                $color = '#e2e8f0';
+                                                $text = '#475569';
+                                                if (strpos($aksi, 'LOGIN') !== false) { $color = '#dbeafe'; $text = '#1e40af'; }
+                                                elseif (strpos($aksi, 'VERIFIKASI') !== false) { $color = '#fef08a'; $text = '#854d0e'; }
+                                                elseif (strpos($aksi, 'NILAI') !== false || strpos($aksi, 'SAW') !== false || strpos($aksi, 'VIKOR') !== false) { $color = '#dcfce7'; $text = '#166534'; }
+                                                elseif (strpos($aksi, 'HAPUS') !== false) { $color = '#fee2e2'; $text = '#991b1b'; }
+                                            ?>
+                                            <span class="badge" style="background:<?= $color ?>; color:<?= $text ?>; font-weight:600; font-size: 11px;">
+                                                <?= htmlspecialchars($log['aksi'] ?? '') ?>
+                                            </span>
+                                        </td>
+                                        <td style="font-size:13px;"><?= htmlspecialchars($log['keterangan'] ?? '') ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <?php endif; ?>
     </div>
 
 <?php endif; ?>
@@ -276,36 +358,41 @@ if ($periodeId) {
 <?php if ($periodeId): ?>
 <script>
 document.addEventListener("DOMContentLoaded", function() {
+    <?php if ($role === 'pimpinan' || $role === 'admin'): ?>
     // 1. Doughnut Chart Status
-    const ctxStatus = document.getElementById('statusChart').getContext('2d');
-    new Chart(ctxStatus, {
-        type: 'doughnut',
-        data: {
-            labels: ['<?= $labelDisetujui ?>', '<?= $labelDitolak ?>', '<?= $labelMenunggu ?>'],
-            datasets: [{
-                data: [<?= $totalDisetujui ?>, <?= $totalDitolak ?>, <?= $totalMenunggu ?>],
-                backgroundColor: [
-                    '#27AE60', // Success
-                    '#E74C3C', // Danger
-                    '#F39C12'  // Warning
-                ],
-                borderWidth: 0,
-                hoverOffset: 4
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: { position: 'bottom' }
+    const ctxStatus = document.getElementById('statusChart');
+    if (ctxStatus) {
+        new Chart(ctxStatus.getContext('2d'), {
+            type: 'doughnut',
+            data: {
+                labels: ['<?= $labelDisetujui ?>', '<?= $labelDitolak ?>', '<?= $labelSurveiUlang ?>', '<?= $labelMenunggu ?>'],
+                datasets: [{
+                    data: [<?= $totalDisetujui ?>, <?= $totalDitolak ?>, <?= $totalSurveiUlang ?>, <?= $totalMenunggu ?>],
+                    backgroundColor: [
+                        '#27AE60', // Success
+                        '#E74C3C', // Danger
+                        '#3498db', // Info (Survei Ulang)
+                        '#F39C12'  // Warning
+                    ],
+                    borderWidth: 0,
+                    hoverOffset: 4
+                }]
             },
-            cutout: '70%'
-        }
-    });
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'bottom' }
+                },
+                cutout: '70%'
+            }
+        });
+    }
 
     // 2. Bar Chart Akurasi
-    const ctxAkurasi = document.getElementById('akurasiChart').getContext('2d');
-    new Chart(ctxAkurasi, {
+    const ctxAkurasi = document.getElementById('akurasiChart');
+    if (ctxAkurasi) {
+        new Chart(ctxAkurasi.getContext('2d'), {
         type: 'bar',
         data: {
             labels: ['SAW', 'VIKOR'],
@@ -341,6 +428,9 @@ document.addEventListener("DOMContentLoaded", function() {
             }
         }
     });
+    }
+    <?php endif; ?>
+
     // 3. Bar Chart Trend Calon Penerima
     const ctxTrend = document.getElementById('trendChart').getContext('2d');
     new Chart(ctxTrend, {

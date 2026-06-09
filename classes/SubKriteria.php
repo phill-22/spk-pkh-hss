@@ -38,6 +38,22 @@ class SubKriteria {
         return $this->db->query("DELETE FROM sub_kriteria WHERE id = ?", [$id]);
     }
 
+    public function update($id, $data) {
+        $sql = "UPDATE sub_kriteria SET tipe_aturan = ?, batas_bawah = ?, batas_atas = ?, teks = ?, nilai = ? WHERE id = ?";
+        $bawah = ($data['tipe_aturan'] === 'range' && $data['batas_bawah'] !== '') ? (float)$data['batas_bawah'] : null;
+        $atas = ($data['tipe_aturan'] === 'range' && $data['batas_atas'] !== '') ? (float)$data['batas_atas'] : null;
+        $teks = ($data['tipe_aturan'] === 'teks' && !empty($data['teks'])) ? trim($data['teks']) : null;
+
+        return $this->db->query($sql, [
+            $data['tipe_aturan'],
+            $bawah,
+            $atas,
+            $teks,
+            (float)$data['nilai'],
+            $id
+        ]);
+    }
+
     /**
      * Rule Engine: Map raw data to standard score based on rules
      */

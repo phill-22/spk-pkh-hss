@@ -30,7 +30,7 @@ $users = $db->query("SELECT * FROM users ORDER BY created_at DESC")->fetchAll();
         <?php endif; ?>
 
         <div class="table-responsive">
-            <table class="table">
+            <table class="table datatable">
                 <thead>
                     <tr>
                         <th>No</th>

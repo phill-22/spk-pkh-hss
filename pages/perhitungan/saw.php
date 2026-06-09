@@ -1,7 +1,8 @@
 <?php
 // pages/perhitungan/saw.php
 require_once __DIR__ . '/../../includes/header.php';
-$auth->checkAccess(['admin', 'petugas', 'pimpinan']);
+$auth->checkAccess(['admin', 'pimpinan']);
+
 
 require_once __DIR__ . '/../../classes/Periode.php';
 require_once __DIR__ . '/../../classes/NilaiAlternatif.php';
@@ -11,8 +12,7 @@ $periodeModel = new Periode();
 $nilaiModel = new NilaiAlternatif();
 $sawModel = new SAW();
 
-$activePeriodes = $periodeModel->getActive();
-$selectedPeriodeId = $_GET['periode_id'] ?? ($activePeriodes[0]['id'] ?? null);
+$selectedPeriodeId = $globalPeriodeId ?? null;
 
 $isDataLengkap = false;
 $result = null;
@@ -25,7 +25,7 @@ if ($selectedPeriodeId) {
 }
 
 // Handle Save Results
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_saw'])) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_saw']) && !$isArsip) {
     if ($result && $selectedPeriodeId) {
         $sawModel->saveResults($selectedPeriodeId, $result['hasil']);
         $periodeInfo = $periodeModel->getById($selectedPeriodeId);
@@ -36,7 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_saw'])) {
     }
 }
 
-$isReadOnly = ($role === 'pimpinan');
+$isReadOnly = ($role === 'pimpinan' || $isArsip);
 ?>
 
 <div class="page-header">
@@ -59,33 +59,14 @@ $isReadOnly = ($role === 'pimpinan');
     <div class="alert alert-success"><i class="fas fa-check-circle"></i> Hasil perhitungan SAW berhasil disimpan.</div>
 <?php endif; ?>
 
-<!-- Filter Periode -->
-<div class="card mb-4">
-    <div class="card-body" style="padding: 15px 25px;">
-        <form method="GET" class="filter-form">
-            <div class="filter-group">
-                <label><i class="fas fa-calendar-alt"></i> Pilih Periode:</label>
-                <select name="periode_id" class="form-control form-control-sm" onchange="this.form.submit()">
-                    <?php if (empty($activePeriodes)): ?>
-                        <option value="">-- Tidak ada periode aktif --</option>
-                    <?php else: ?>
-                        <?php foreach ($activePeriodes as $p): ?>
-                            <option value="<?= $p['id'] ?>" <?= $selectedPeriodeId == $p['id'] ? 'selected' : '' ?>>
-                                <?= htmlspecialchars($p['nama']) ?>
-                            </option>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
-                </select>
-            </div>
-        </form>
-    </div>
-</div>
+<!-- Periode dipilih dari header global -->
+
 
 <?php if ($selectedPeriodeId && !$isDataLengkap): ?>
     <div class="alert alert-danger">
         <i class="fas fa-exclamation-triangle"></i> 
-        <strong>Peringatan!</strong> Data matriks nilai belum lengkap untuk periode ini. 
-        Pastikan semua alternatif memiliki nilai untuk semua kriteria aktif. 
+        <strong>Peringatan!</strong> Data matriks nilai belum ada yang lengkap dinilai untuk periode ini. 
+        Pastikan minimal ada 1 (satu) orang calon penerima (alternatif) yang telah diisi semua nilainya. 
         <a href="../nilai/index.php?periode_id=<?= $selectedPeriodeId ?>" class="alert-link" style="text-decoration: underline;">Pergi ke Input Nilai</a>
     </div>
 <?php elseif ($result): ?>
@@ -97,7 +78,7 @@ $isReadOnly = ($role === 'pimpinan');
                 <div class="card-header"><h3 class="card-title">1. Matriks Keputusan (X) & Min/Max</h3></div>
                 <div class="card-body">
                     <div class="table-responsive">
-                        <table class="table table-bordered">
+                        <table class="table table-bordered datatable">
                             <thead style="background: var(--bg-main);">
                                 <tr>
                                     <th>Alternatif</th>
@@ -115,6 +96,8 @@ $isReadOnly = ($role === 'pimpinan');
                                     <?php endforeach; ?>
                                 </tr>
                                 <?php endforeach; ?>
+                            </tbody>
+                            <tfoot>
                                 <!-- Min/Max Row -->
                                 <tr style="background: #FFFBEB; font-weight: bold;">
                                     <td>Nilai MAX</td>
@@ -128,7 +111,7 @@ $isReadOnly = ($role === 'pimpinan');
                                         <td style="text-align: center;"><?= $result['minMax'][$k['id']]['min'] ?></td>
                                     <?php endforeach; ?>
                                 </tr>
-                            </tbody>
+                            </tfoot>
                         </table>
                     </div>
                 </div>
@@ -139,7 +122,7 @@ $isReadOnly = ($role === 'pimpinan');
                 <div class="card-header"><h3 class="card-title">2. Matriks Normalisasi (R)</h3></div>
                 <div class="card-body">
                     <div class="table-responsive">
-                        <table class="table table-bordered">
+                        <table class="table table-bordered datatable">
                             <thead style="background: var(--bg-main);">
                                 <tr>
                                     <th>Alternatif</th>
@@ -168,20 +151,17 @@ $isReadOnly = ($role === 'pimpinan');
                 <div class="card-header"><h3 class="card-title">3. Matriks Terbobot (V) & Preferensi</h3></div>
                 <div class="card-body">
                     <div class="table-responsive">
-                        <table class="table table-bordered">
+                        <table class="table table-bordered datatable">
                             <thead style="background: var(--bg-main);">
                                 <tr>
-                                    <th rowspan="2" style="vertical-align: middle;">Alternatif</th>
-                                    <th colspan="<?= count($result['kriteria']) ?>" style="text-align: center;">V = R × Bobot</th>
-                                    <th rowspan="2" style="vertical-align: middle; text-align: center; background: #DBEAFE;">Nilai Preferensi<br>(Σ V)</th>
-                                    <th rowspan="2" style="vertical-align: middle; text-align: center; background: #DCFCE7;">Ranking</th>
-                                </tr>
-                                <tr>
+                                    <th style="vertical-align: middle;">Alternatif</th>
                                     <?php foreach ($result['kriteria'] as $k): ?>
                                         <th style="text-align: center; font-size: 11px;">
-                                            <?= $k['kode'] ?><br>(<?= round($result['weights'][$k['id']], 4) ?>)
+                                            V - <?= $k['kode'] ?><br>(<?= round($result['weights'][$k['id']], 4) ?>)
                                         </th>
                                     <?php endforeach; ?>
+                                    <th style="vertical-align: middle; text-align: center; background: #DBEAFE;">Nilai Preferensi<br>(Σ V)</th>
+                                    <th style="vertical-align: middle; text-align: center; background: #DCFCE7;">Ranking</th>
                                 </tr>
                             </thead>
                             <tbody>

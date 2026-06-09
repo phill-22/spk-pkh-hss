@@ -9,19 +9,25 @@ require_once __DIR__ . '/../../classes/ROC.php';
 $kriteriaModel = new Kriteria();
 $rocModel = new ROC();
 
+// Block if Arsip
+$isReadOnly = ($role === 'pimpinan' || $isArsip);
+if ($isReadOnly) {
+    die("Akses ditolak. Periode ini berstatus arsip atau Anda tidak memiliki akses.");
+}
+
 // Handle ranking update via POST
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['order'])) {
     $order = $_POST['order']; // Array of IDs in new order
     if (is_array($order)) {
-        $kriteriaModel->updateRankingOrder($order);
+        $kriteriaModel->updateRankingOrder($globalPeriodeId, $order);
         $auth->logActivity($_SESSION['user_id'], 'Perbarui Ranking', 'Mengubah urutan prioritas ranking kriteria ROC');
         header("Location: index.php?msg=ranking_updated");
         exit;
     }
 }
 
-$criteria = $kriteriaModel->getActive();
-$rocData = $rocModel->getStepByStep();
+$criteria = $kriteriaModel->getActive($globalPeriodeId);
+$rocData = $rocModel->getStepByStep($globalPeriodeId);
 ?>
 
 <div class="page-header">

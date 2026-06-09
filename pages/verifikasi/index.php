@@ -14,7 +14,7 @@ $selectedPeriodeId = $globalPeriodeId ?? null;
 $filterStatus = $_GET['status'] ?? null;
 
 // Handle set status (Single)
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['set_status']) && $role === 'pimpinan') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['set_status']) && $role === 'pimpinan' && !$isArsip) {
     $altId = $_POST['alternatif_id'];
     $status = $_POST['status'];
     $catatan = $_POST['catatan'];
@@ -33,7 +33,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['set_status']) && $rol
 }
 
 // Handle Bulk Approve Top-N
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['bulk_approve']) && $role === 'pimpinan') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['bulk_approve']) && $role === 'pimpinan' && !$isArsip) {
     $topN = (int)$_POST['top_n'];
     $count = $verifModel->bulkApprove($selectedPeriodeId, $topN, $_SESSION['user_id']);
     
@@ -45,9 +45,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['bulk_approve']) && $r
 
 $listData = [];
 $stats = null;
+$rawValues = [];
 if ($selectedPeriodeId) {
     $listData = $verifModel->getListForVerification($selectedPeriodeId, $filterStatus);
     $stats = $verifModel->getStats($selectedPeriodeId);
+    
+    // Fetch raw criteria values for these alternatives to display for Pimpinan
+    $allAltIds = array_column($listData, 'alternatif_id');
+    if (!empty($allAltIds)) {
+        $db = Database::getInstance();
+        $placeholders = str_repeat('?,', count($allAltIds) - 1) . '?';
+        $nilaiList = $db->query("
+            SELECT na.alternatif_id, k.nama as kriteria_nama, k.tipe_input, na.raw_data 
+            FROM nilai_alternatif na 
+            JOIN kriteria k ON na.kriteria_id = k.id 
+            WHERE na.alternatif_id IN ($placeholders)
+            ORDER BY k.ranking ASC
+        ", $allAltIds)->fetchAll();
+        
+        foreach ($nilaiList as $n) {
+            $val = $n['raw_data'];
+            if ($n['tipe_input'] === 'rupiah' && is_numeric($val)) {
+                $val = 'Rp ' . number_format((float)$val, 0, ',', '.');
+            }
+            $rawValues[$n['alternatif_id']][] = [
+                'nama' => $n['kriteria_nama'],
+                'nilai' => $val
+            ];
+        }
+    }
 }
 ?>
 
@@ -90,6 +116,7 @@ if ($selectedPeriodeId) {
                     <div style="background:#F3F4F6; padding:5px 12px; border-radius:4px; font-size:13px;">Total: <strong><?= $stats['total'] ?></strong></div>
                     <div style="background:#DCFCE7; color:#166534; padding:5px 12px; border-radius:4px; font-size:13px;"><i class="fas fa-check"></i> Disetujui: <strong><?= $stats['disetujui'] ?></strong></div>
                     <div style="background:#FEE2E2; color:#991B1B; padding:5px 12px; border-radius:4px; font-size:13px;"><i class="fas fa-times"></i> Ditolak: <strong><?= $stats['ditolak'] ?></strong></div>
+                    <div style="background:#DBEAFE; color:#1E40AF; padding:5px 12px; border-radius:4px; font-size:13px;"><i class="fas fa-redo"></i> Survei Ulang: <strong><?= $stats['survei_ulang'] ?? 0 ?></strong></div>
                     <div style="background:#FEF3C7; color:#92400E; padding:5px 12px; border-radius:4px; font-size:13px;"><i class="fas fa-clock"></i> Menunggu: <strong><?= $stats['menunggu'] ?></strong></div>
                 </div>
                 <?php endif; ?>
@@ -101,7 +128,7 @@ if ($selectedPeriodeId) {
 
 <?php if ($selectedPeriodeId): ?>
     
-    <?php if ($role === 'pimpinan' && $stats && $stats['menunggu'] > 0): ?>
+    <?php if ($role === 'pimpinan' && !$isArsip && $stats && $stats['menunggu'] > 0): ?>
     <div class="card mb-4" style="border: 1px dashed var(--primary);">
         <div class="card-body" style="padding: 15px; display:flex; justify-content:space-between; align-items:center;">
             <div>
@@ -131,15 +158,16 @@ if ($selectedPeriodeId) {
                 </div>
             <?php else: ?>
                 <div class="table-responsive">
-                    <table class="table">
+                    <table class="table datatable">
                         <thead style="background: #F9FAFB; border-bottom: 2px solid var(--border);">
                             <tr>
                                 <th style="text-align:center; width:60px;">Rank</th>
                                 <th>Informasi Keluarga</th>
                                 <th style="text-align:center;">Skor VIKOR (Q)</th>
                                 <th style="text-align:center;">Skor SAW (V)</th>
+                                <th style="text-align:center;">Manual Rank</th>
                                 <th style="text-align:center;">Status Saat Ini</th>
-                                <?php if ($role === 'pimpinan'): ?>
+                                <?php if ($role === 'pimpinan' && !$isArsip): ?>
                                     <th style="text-align:center; width:280px;">Aksi Verifikasi</th>
                                 <?php endif; ?>
                             </tr>
@@ -166,6 +194,20 @@ if ($selectedPeriodeId) {
                                     <div style="font-size:12px; color:var(--text-muted);">
                                         <i class="fas fa-map-marker-alt"></i> <?= htmlspecialchars($item['alamat']) ?>
                                     </div>
+                                    
+                                    <!-- Detail Data Mentah Grid -->
+                                    <?php if(isset($rawValues[$item['alternatif_id']]) && !empty($rawValues[$item['alternatif_id']])): ?>
+                                    <div style="margin-top: 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; background: rgba(255,255,255,0.6); padding: 10px 12px; border-radius: 6px; border: 1px dashed #CBD5E1;">
+                                        <?php foreach($rawValues[$item['alternatif_id']] as $kr): ?>
+                                            <div style="font-size: 11px; line-height: 1.4;">
+                                                <div style="color:#64748B; font-weight: 500; margin-bottom: 2px; text-transform: uppercase; letter-spacing: 0.3px; font-size: 9px;"><?= htmlspecialchars($kr['nama']) ?></div>
+                                                <div style="color:#1E293B; font-weight: 600;">
+                                                    <?= htmlspecialchars($kr['nilai']) ?>
+                                                </div>
+                                            </div>
+                                        <?php endforeach; ?>
+                                    </div>
+                                    <?php endif; ?>
                                 </td>
                                 
                                 <td style="text-align:center; vertical-align:middle;">
@@ -187,9 +229,23 @@ if ($selectedPeriodeId) {
                                 </td>
                                 
                                 <td style="text-align:center; vertical-align:middle;">
+                                    <?php if (isset($item['ranking_manual'])): ?>
+                                        <div style="font-weight:bold; font-size: 16px; color: var(--primary);"><?= $item['ranking_manual'] ?></div>
+                                    <?php else: ?>
+                                        <span style="color:#ccc;">-</span>
+                                    <?php endif; ?>
+                                </td>
+                                
+                                <td style="text-align:center; vertical-align:middle;">
                                     <span class="badge <?= $badge['class'] ?>">
                                         <i class="<?= $badge['icon'] ?>"></i> <?= $badge['label'] ?>
                                     </span>
+                                    <?php if ($item['status'] === 'survei_ulang' && $item['is_updated']): ?>
+                                        <div style="margin-top:8px;">
+                                            <span class="badge" style="background:#10B981; color:white; font-size:10px; padding: 4px 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.1);"><i class="fas fa-exclamation-circle"></i> Data Diperbarui</span>
+                                            <div style="font-size: 9px; color: #6B7280; margin-top: 3px;">Perlu Diproses Ulang</div>
+                                        </div>
+                                    <?php endif; ?>
                                     <?php if ($item['verifikator']): ?>
                                         <div style="font-size:10px; color:#888; margin-top:5px;" title="<?= $item['verified_at'] ?>">
                                             Oleh: <?= htmlspecialchars($item['verifikator']) ?>
@@ -197,7 +253,7 @@ if ($selectedPeriodeId) {
                                     <?php endif; ?>
                                 </td>
                                 
-                                <?php if ($role === 'pimpinan'): ?>
+                                <?php if ($role === 'pimpinan' && !$isArsip): ?>
                                 <td style="text-align:center; vertical-align:middle;">
                                     <button type="button" class="btn btn-sm btn-outline-secondary" style="background:#fff; border:1px solid #ccc; padding:5px 10px;" onclick="openVerifModal(<?= $item['alternatif_id'] ?>, '<?= htmlspecialchars(addslashes($item['nama_kk'])) ?>', '<?= $item['status'] ?>', '<?= htmlspecialchars(addslashes($item['catatan'] ?? '')) ?>')">
                                         <i class="fas fa-gavel"></i> Beri Keputusan
@@ -210,7 +266,7 @@ if ($selectedPeriodeId) {
                             <?php if ($item['catatan']): ?>
                             <tr style="background:#F9FAFB;">
                                 <td></td>
-                                <td colspan="<?= $role === 'pimpinan' ? 5 : 4 ?>" style="padding: 8px 20px; font-size:12px;">
+                                <td colspan="<?= ($role === 'pimpinan' && !$isArsip) ? 5 : 4 ?>" style="padding: 8px 20px; font-size:12px;">
                                     <div style="border-left: 3px solid #D1D5DB; padding-left:10px; color:#4B5563;">
                                         <strong>Catatan Pimpinan:</strong> <i>"<?= htmlspecialchars($item['catatan']) ?>"</i>
                                     </div>
@@ -228,7 +284,7 @@ if ($selectedPeriodeId) {
 <?php endif; ?>
 
 <!-- Modal Verifikasi -->
-<?php if ($role === 'pimpinan'): ?>
+<?php if ($role === 'pimpinan' && !$isArsip): ?>
 <div id="verifModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:9999; align-items:center; justify-content:center;">
     <div class="card" style="width: 100%; max-width: 500px; margin: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.2);">
         <form method="POST">

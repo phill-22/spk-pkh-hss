@@ -7,7 +7,7 @@ require_once __DIR__ . '/../../classes/Database.php';
 $db = Database::getInstance();
 
 // Get filters
-$filterPeriodeId = $_GET['periode_id'] ?? '';
+$filterPeriodeId = ($globalPeriodeId === 'all') ? '' : $globalPeriodeId;
 $filterTahun = $_GET['tahun'] ?? '';
 $filterBulan = $_GET['bulan'] ?? '';
 
@@ -34,7 +34,7 @@ $whereClause = count($where) > 0 ? 'WHERE ' . implode(' AND ', $where) : '';
 $kriteriaList = $db->query("SELECT id, kode, nama FROM kriteria ORDER BY ranking ASC")->fetchAll();
 
 // Main query
-// We join hasil_saw to get the ranking. If it doesn't exist, ranking is null.
+// We join hasil_saw and hasil_vikor to get rankings from both methods.
 $query = "
     SELECT 
         a.id as alternatif_id,
@@ -46,12 +46,17 @@ $query = "
         p.bulan,
         p.tahun,
         hs.nilai_preferensi as skor_saw,
-        hs.ranking as ranking_saw
+        hs.ranking as ranking_saw,
+        hv.nilai_q as skor_vikor,
+        hv.ranking as ranking_vikor,
+        dm.ranking_manual as rank_final
     FROM alternatif a
     JOIN periode p ON a.periode_id = p.id
-    LEFT JOIN hasil_saw hs ON hs.alternatif_id = a.id
+    JOIN hasil_saw hs ON hs.alternatif_id = a.id
+    JOIN hasil_vikor hv ON hv.alternatif_id = a.id
+    LEFT JOIN data_manual dm ON dm.alternatif_id = a.id AND dm.periode_id = a.periode_id
     $whereClause
-    ORDER BY p.tahun DESC, p.bulan DESC, hs.ranking ASC, a.id DESC
+    ORDER BY p.tahun DESC, p.bulan DESC, COALESCE(dm.ranking_manual, 9999) ASC, hs.ranking ASC, a.id DESC
 ";
 
 $alternatifs = $db->query($query, $params)->fetchAll();
@@ -68,7 +73,6 @@ if (!empty($allAltIds)) {
 }
 
 // Get filter dropdown data
-$periodes = $db->query("SELECT id, nama FROM periode ORDER BY id DESC")->fetchAll();
 $tahunList = $db->query("SELECT DISTINCT tahun FROM periode ORDER BY tahun DESC")->fetchAll();
 $bulanList = [
     1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni',
@@ -87,20 +91,7 @@ $bulanList = [
 <div class="card mb-4">
     <div class="card-body">
         <form method="GET" action="" class="row g-3 align-items-end">
-            <div class="col-md-3">
-                <div class="form-group mb-0">
-                    <label class="form-label">Periode Penilaian</label>
-                    <select name="periode_id" class="form-control">
-                        <option value="">-- Semua Periode --</option>
-                        <?php foreach ($periodes as $p): ?>
-                            <option value="<?= $p['id'] ?>" <?= $filterPeriodeId == $p['id'] ? 'selected' : '' ?>>
-                                <?= htmlspecialchars($p['nama']) ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-            </div>
-            <div class="col-md-3">
+            <div class="col-md-4">
                 <div class="form-group mb-0">
                     <label class="form-label">Tahun</label>
                     <select name="tahun" class="form-control">
@@ -111,7 +102,7 @@ $bulanList = [
                     </select>
                 </div>
             </div>
-            <div class="col-md-3">
+            <div class="col-md-4">
                 <div class="form-group mb-0">
                     <label class="form-label">Bulan</label>
                     <select name="bulan" class="form-control">
@@ -122,7 +113,7 @@ $bulanList = [
                     </select>
                 </div>
             </div>
-            <div class="col-md-3">
+            <div class="col-md-4">
                 <div class="d-flex gap-2">
                     <button type="submit" class="btn btn-primary flex-grow-1"><i class="fas fa-filter"></i> Filter</button>
                     <a href="rangking_keseluruhan.php" class="btn btn-outline-secondary"><i class="fas fa-sync"></i> Reset</a>
@@ -135,12 +126,13 @@ $bulanList = [
 <div class="card">
     <div class="card-body p-0">
         <div class="table-responsive">
-            <table class="table table-hover table-striped mb-0">
+            <table class="table table-hover table-striped mb-0 datatable">
                 <thead style="background: #f8fafc;">
                     <tr>
                         <th>Periode</th>
-                        <th class="text-center">Rank (SAW)</th>
-                        <th>Skor</th>
+                        <th class="text-center" style="background: #FFFBEB; border-bottom: 2px solid #F59E0B;">Rank Manual</th>
+                        <th class="text-center">Rank SAW</th>
+                        <th class="text-center">Rank VIKOR</th>
                         <th>NIK</th>
                         <th>Nama KK</th>
                         <th>Alamat</th>
@@ -153,23 +145,26 @@ $bulanList = [
                 <tbody>
                     <?php if (empty($alternatifs)): ?>
                         <tr>
-                            <td colspan="<?= 7 + count($kriteriaList) ?>" class="text-center py-5 text-muted">
+                            <td colspan="<?= 8 + count($kriteriaList) ?>" class="text-center py-5 text-muted">
                                 <i class="fas fa-inbox fa-3x mb-3 opacity-25"></i>
                                 <p class="mb-0">Tidak ada data yang sesuai dengan filter.</p>
                             </td>
                         </tr>
                     <?php else: ?>
-                        <?php foreach ($alternatifs as $alt): ?>
+                        <?php 
+                        foreach ($alternatifs as $alt): 
+                        ?>
                             <tr>
                                 <td><?= htmlspecialchars($alt['nama_periode']) ?></td>
-                                <td class="text-center">
-                                    <?php if ($alt['ranking_saw']): ?>
-                                        <span class="badge bg-success">#<?= $alt['ranking_saw'] ?></span>
-                                    <?php else: ?>
-                                        <span class="badge bg-secondary">-</span>
-                                    <?php endif; ?>
+                                <td class="text-center" style="background: #FFFBEB;">
+                                    <span class="badge" style="background: #F59E0B; font-size: 14px;">#<?= $alt['rank_final'] ?: '-' ?></span>
                                 </td>
-                                <td><?= $alt['skor_saw'] ? number_format($alt['skor_saw'], 4) : '-' ?></td>
+                                <td class="text-center">
+                                    <span class="badge bg-primary">#<?= $alt['ranking_saw'] ?></span>
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge bg-info">#<?= $alt['ranking_vikor'] ?></span>
+                                </td>
                                 <td><?= htmlspecialchars($alt['nik']) ?></td>
                                 <td><?= htmlspecialchars($alt['nama_kk']) ?></td>
                                 <td><?= htmlspecialchars($alt['alamat']) ?></td>
@@ -181,7 +176,9 @@ $bulanList = [
                                     <td class="text-center"><?= htmlspecialchars($val) ?></td>
                                 <?php endforeach; ?>
                             </tr>
-                        <?php endforeach; ?>
+                        <?php 
+                        endforeach; 
+                        ?>
                     <?php endif; ?>
                 </tbody>
             </table>

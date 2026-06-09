@@ -99,8 +99,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_manual'])) {
                     </button>
                 </div>
                 <div class="card-body">
+                    <?php 
+                    $hasSawRanking = false;
+                    foreach ($alternatifList as $alt) {
+                        if ($alt['ranking_saw'] !== null) {
+                            $hasSawRanking = true;
+                            break;
+                        }
+                    }
+                    ?>
+                    
+                    <?php if (!$hasSawRanking): ?>
+                        <div class="alert alert-warning">
+                            <i class="fas fa-exclamation-triangle"></i> <strong>Peringatan!</strong> Anda belum memproses perhitungan SAW untuk periode ini. 
+                            Disarankan untuk memproses SAW terlebih dahulu agar sistem dapat menampilkan urutan *ranking* rekomendasi otomatis, sehingga Anda cukup menyesuaikan sisanya.
+                        </div>
+                    <?php endif; ?>
+
                     <div class="alert alert-info-custom" style="padding: 10px 15px; font-size: 13px; margin-bottom: 20px;">
-                        <i class="fas fa-info-circle"></i> <strong>Instruksi:</strong> Masukkan Ranking (urutan prioritas) dari keputusan manual Dinsos untuk masing-masing keluarga. Beri nilai 1 untuk prioritas tertinggi (paling layak). Tentukan juga status final kelayakan (Layak/Tidak Layak).
+                        <i class="fas fa-info-circle"></i> <strong>Instruksi:</strong> Di bawah ini adalah daftar calon penerima yang <strong>telah diurutkan berdasarkan hasil perhitungan sistem (SAW)</strong>. <br>
+                        Anda cukup meninjau ulang dan <strong>menentukan mana yang Layak dan Tidak Layak</strong>. Jika ada urutan *ranking* dari sistem yang menurut instansi kurang tepat, Anda bebas mengganti angka *ranking*-nya di kolom Ranking Manual.
                     </div>
 
                     <div class="table-responsive">
@@ -110,20 +128,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_manual'])) {
                                     <th style="width: 50px;">No</th>
                                     <th>NIK</th>
                                     <th>Nama Kepala Keluarga</th>
-                                    <th style="width: 150px; text-align: center; background: #ECFDF5;">Ranking Manual</th>
+                                    <th style="width: 150px; text-align: center; background: #ECFDF5;">Ranking Manual<br><small style="font-weight: normal;">(Default: Rank Sistem)</small></th>
                                     <th style="width: 200px; text-align: center; background: #ECFDF5;">Status Kelayakan</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                <?php $no=1; foreach ($alternatifList as $alt): ?>
+                                <?php $no=1; foreach ($alternatifList as $alt): 
+                                    // Default ke ranking manual jika ada, jika tidak pakai ranking sistem
+                                    $defaultRank = $alt['ranking_manual'] !== null ? $alt['ranking_manual'] : $alt['ranking_saw'];
+                                ?>
                                 <tr>
                                     <td style="text-align: center;"><?= $no++ ?></td>
                                     <td><?= htmlspecialchars($alt['nik']) ?></td>
-                                    <td><strong><?= htmlspecialchars($alt['nama_kk']) ?></strong></td>
+                                    <td>
+                                        <strong><?= htmlspecialchars($alt['nama_kk']) ?></strong>
+                                        <?php if ($alt['ranking_saw']): ?>
+                                            <div style="font-size: 11px; color: var(--text-muted);">Rank Sistem: <?= $alt['ranking_saw'] ?></div>
+                                        <?php endif; ?>
+                                    </td>
                                     <td style="text-align: center; padding: 10px;">
                                         <input type="number" 
                                                name="ranking[<?= $alt['id'] ?>]" 
-                                               value="<?= $alt['ranking_manual'] !== null ? $alt['ranking_manual'] : '' ?>" 
+                                               value="<?= htmlspecialchars((string)$defaultRank) ?>" 
                                                class="form-control" 
                                                style="text-align: center; font-weight: bold; width: 100px; margin: 0 auto;"
                                                min="1"

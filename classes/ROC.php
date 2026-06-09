@@ -34,9 +34,10 @@ class ROC {
     /**
      * Calculate and save ROC weights to database
      */
-    public function calculateAndSave() {
+    public function calculateAndSave($periodeId) {
         $criteria = $this->db->query(
-            "SELECT id, ranking FROM kriteria WHERE status = 'aktif' ORDER BY ranking ASC"
+            "SELECT id, ranking FROM kriteria WHERE periode_id = ? AND status = 'aktif' ORDER BY ranking ASC",
+            [$periodeId]
         )->fetchAll();
         
         $n = count($criteria);
@@ -60,9 +61,10 @@ class ROC {
      * Get step-by-step ROC calculation for display
      * Returns detailed calculation data for the UI
      */
-    public function getStepByStep() {
+    public function getStepByStep($periodeId) {
         $criteria = $this->db->query(
-            "SELECT * FROM kriteria WHERE status = 'aktif' ORDER BY ranking ASC"
+            "SELECT * FROM kriteria WHERE periode_id = ? AND status = 'aktif' ORDER BY ranking ASC",
+            [$periodeId]
         )->fetchAll();
         
         $n = count($criteria);
@@ -104,9 +106,10 @@ class ROC {
     /**
      * Verify that weights sum to 1 (with tolerance)
      */
-    public function verifyWeights() {
+    public function verifyWeights($periodeId) {
         $result = $this->db->query(
-            "SELECT SUM(bobot) as total FROM kriteria WHERE status = 'aktif'"
+            "SELECT SUM(bobot) as total FROM kriteria WHERE periode_id = ? AND status = 'aktif'",
+            [$periodeId]
         )->fetch();
         
         $total = (float) $result['total'];

@@ -16,7 +16,7 @@ class VIKOR {
      * Calculate VIKOR
      */
     public function calculate($periodeId, $v = 0.5) {
-        $matriks = $this->nilaiModel->getMatriksByPeriode($periodeId);
+        $matriks = $this->nilaiModel->getMatriksByPeriode($periodeId, true);
         $kriteria = $matriks['kriteria'];
         $data = $matriks['data'];
         $m = count($data); // number of alternatives

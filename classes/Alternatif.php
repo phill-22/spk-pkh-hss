@@ -19,7 +19,7 @@ class Alternatif {
                 WHERE 1=1";
         $params = [];
 
-        if ($periodeId) {
+        if ($periodeId && $periodeId !== 'all') {
             $sql .= " AND a.periode_id = ?";
             $params[] = $periodeId;
         }
@@ -199,7 +199,7 @@ class Alternatif {
      */
     public function getNilai($alternatifId) {
         return $this->db->query(
-            "SELECT na.*, k.kode, k.nama as kriteria_nama, k.tipe, k.bobot
+            "SELECT na.*, k.kode, k.nama as kriteria_nama, k.tipe, k.bobot, k.tipe_input
              FROM nilai_alternatif na
              JOIN kriteria k ON na.kriteria_id = k.id
              WHERE na.alternatif_id = ?

@@ -30,7 +30,7 @@ class Evaluasi {
     /**
      * Save/update manual data for a single alternatif
      */
-    public function saveDataManual($periodeId, $alternatifId, $rankingManual, $statusPenerima) {
+    public function saveDataManual($periodeId, $alternatifId, $rankingManual) {
         $check = $this->db->query(
             "SELECT id FROM data_manual WHERE periode_id = ? AND alternatif_id = ?",
             [$periodeId, $alternatifId]
@@ -38,28 +38,22 @@ class Evaluasi {
 
         if ($check) {
             $this->db->query(
-                "UPDATE data_manual SET ranking_manual = ?, status_penerima = ? WHERE id = ?",
-                [$rankingManual, $statusPenerima, $check['id']]
+                "UPDATE data_manual SET ranking_manual = ? WHERE id = ?",
+                [$rankingManual, $check['id']]
             );
         } else {
             $this->db->query(
-                "INSERT INTO data_manual (periode_id, alternatif_id, ranking_manual, status_penerima) VALUES (?, ?, ?, ?)",
-                [$periodeId, $alternatifId, $rankingManual, $statusPenerima]
+                "INSERT INTO data_manual (periode_id, alternatif_id, ranking_manual) VALUES (?, ?, ?)",
+                [$periodeId, $alternatifId, $rankingManual]
             );
         }
     }
 
-    /**
-     * Bulk save manual data
-     * $dataArr = [ ['alternatif_id' => ..., 'ranking' => ..., 'status' => ...], ... ]
-     */
-    public function saveBulkManual($periodeId, $dataArr) {
-        foreach ($dataArr as $d) {
-            $this->saveDataManual(
-                $periodeId,
-                $d['alternatif_id'],
-                $d['ranking'],
-                $d['status']
+    public function saveBulkManual($periodeId, $data) {
+        foreach ($data as $row) {
+            $this->db->query(
+                "INSERT INTO data_manual (periode_id, alternatif_id, ranking_manual) VALUES (?, ?, ?)",
+                [$periodeId, $row['alternatif_id'], $row['ranking']]
             );
         }
     }
@@ -327,14 +321,68 @@ class Evaluasi {
      * Get list of alternatif for a periode (for manual data input form)
      */
     public function getAlternatifForPeriode($periodeId) {
-        return $this->db->query(
+        $alts = $this->db->query(
             "SELECT a.id, a.nik, a.nama_kk, 
-                    dm.ranking_manual, dm.status_penerima
+                    dm.ranking_manual,
+                    hs.ranking as ranking_saw,
+                    hv.ranking as ranking_vikor
              FROM alternatif a
              LEFT JOIN data_manual dm ON a.id = dm.alternatif_id AND dm.periode_id = a.periode_id
+             LEFT JOIN hasil_saw hs ON a.id = hs.alternatif_id AND hs.periode_id = a.periode_id
+             LEFT JOIN hasil_vikor hv ON a.id = hv.alternatif_id AND hv.periode_id = a.periode_id
              WHERE a.periode_id = ?
-             ORDER BY COALESCE(dm.ranking_manual, 9999) ASC, a.nama_kk ASC",
+             ORDER BY COALESCE(dm.ranking_manual, hs.ranking, 9999) ASC, a.nama_kk ASC",
             [$periodeId]
         )->fetchAll();
+
+        if (!empty($alts)) {
+            $altIds = array_column($alts, 'id');
+            $placeholders = str_repeat('?,', count($altIds) - 1) . '?';
+            
+            // Get raw criteria data
+            $raws = $this->db->query(
+                "SELECT na.alternatif_id, k.nama, na.raw_data 
+                 FROM nilai_alternatif na
+                 JOIN kriteria k ON na.kriteria_id = k.id
+                 WHERE na.alternatif_id IN ($placeholders)
+                 ORDER BY k.ranking ASC",
+                $altIds
+            )->fetchAll();
+            
+            $rawMap = [];
+            foreach ($raws as $r) {
+                $rawMap[$r['alternatif_id']][] = $r['nama'] . ': ' . $r['raw_data'];
+            }
+            
+            // Assign data and calculate recommendation score
+            foreach ($alts as &$alt) {
+                $alt['info_kriteria'] = isset($rawMap[$alt['id']]) ? $rawMap[$alt['id']] : [];
+                
+                $saw = $alt['ranking_saw'] ?? 999;
+                $vikor = $alt['ranking_vikor'] ?? 999;
+                $alt['total_rank_score'] = $saw + $vikor;
+            }
+            
+            // Sort by score to generate recommendation rank
+            $temp = $alts;
+            usort($temp, function($a, $b) {
+                if ($a['total_rank_score'] == $b['total_rank_score']) {
+                    return ($a['ranking_saw'] ?? 999) <=> ($b['ranking_saw'] ?? 999);
+                }
+                return $a['total_rank_score'] <=> $b['total_rank_score'];
+            });
+            
+            $recRankMap = [];
+            $rank = 1;
+            foreach ($temp as $t) {
+                $recRankMap[$t['id']] = $rank++;
+            }
+            
+            foreach ($alts as &$alt) {
+                $alt['rekomendasi_rank'] = $recRankMap[$alt['id']];
+            }
+        }
+        
+        return $alts;
     }
 }

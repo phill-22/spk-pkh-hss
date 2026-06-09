@@ -9,7 +9,8 @@ require_once __DIR__ . '/../../classes/SubKriteria.php';
 $kriteriaModel = new Kriteria();
 $subModel = new SubKriteria();
 
-$dataKriteria = $kriteriaModel->getActive();
+$dataKriteria = $kriteriaModel->getActive($globalPeriodeId);
+$isReadOnly = ($role === 'pimpinan' || $isArsip);
 
 // Attach sub-kriteria rules to each kriteria
 foreach ($dataKriteria as &$k) {
@@ -18,14 +19,14 @@ foreach ($dataKriteria as &$k) {
 unset($k);
 
 // Handle Delete
-if (isset($_GET['delete_rule'])) {
+if (!$isReadOnly && isset($_GET['delete_rule'])) {
     $subModel->delete($_GET['delete_rule']);
     header("Location: pengaturan_nilai.php?msg=deleted");
     exit;
 }
 
 // Handle Form Submit
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
+if (!$isReadOnly && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     if ($_POST['action'] === 'add_rule') {
         $data = [
             'kriteria_id' => $_POST['kriteria_id'],
@@ -37,6 +38,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         ];
         $subModel->create($data);
         header("Location: pengaturan_nilai.php?msg=added");
+        exit;
+    } elseif ($_POST['action'] === 'edit_rule') {
+        $data = [
+            'tipe_aturan' => $_POST['tipe_aturan'],
+            'batas_bawah' => $_POST['batas_bawah'] ?? null,
+            'batas_atas' => $_POST['batas_atas'] ?? null,
+            'teks' => $_POST['teks'] ?? null,
+            'nilai' => $_POST['nilai']
+        ];
+        $subModel->update($_POST['rule_id'], $data);
+        header("Location: pengaturan_nilai.php?msg=updated");
         exit;
     }
 }
@@ -57,6 +69,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         <div class="alert alert-success"><i class="fas fa-check-circle"></i> Aturan penilaian berhasil ditambahkan.</div>
     <?php elseif ($_GET['msg'] === 'deleted'): ?>
         <div class="alert alert-success"><i class="fas fa-check-circle"></i> Aturan penilaian berhasil dihapus.</div>
+    <?php elseif ($_GET['msg'] === 'updated'): ?>
+        <div class="alert alert-success"><i class="fas fa-check-circle"></i> Aturan penilaian berhasil diperbarui.</div>
     <?php endif; ?>
 <?php endif; ?>
 
@@ -74,7 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 </div>
 
 <?php if (empty($dataKriteria)): ?>
-    <div class="alert alert-warning"><i class="fas fa-exclamation-triangle"></i> Belum ada kriteria aktif. Silakan tambahkan kriteria terlebih dahulu.</div>
+    <div class="alert alert-warning"><i class="fas fa-exclamation-triangle"></i> Belum ada kriteria aktif di periode ini. Silakan tambahkan kriteria terlebih dahulu.</div>
 <?php else: ?>
 
 <?php foreach ($dataKriteria as $k): ?>
@@ -117,12 +131,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     
     <div class="penilaian-body" id="body-<?= $k['id'] ?>" style="display: none;">
         <div class="card-body" style="padding: 0;">
-            <div style="display: grid; grid-template-columns: 1fr 1.5fr; gap: 0;">
+            <div style="display: grid; grid-template-columns: <?= $isReadOnly ? '1fr' : '1fr 1.5fr' ?>; gap: 0;">
                 <!-- Form Tambah Aturan -->
+                <?php if (!$isReadOnly): ?>
                 <div style="padding: 20px; border-right: 1px solid var(--border-light); background: var(--bg-main);">
                     <h4 style="font-size: 14px; margin: 0 0 15px 0; color: var(--text-primary);">
                         <i class="fas fa-plus-circle" style="color: var(--primary);"></i> Tambah Aturan Baru
                     </h4>
+
                     <form method="POST" action="pengaturan_nilai.php">
                         <input type="hidden" name="action" value="add_rule">
                         <input type="hidden" name="kriteria_id" value="<?= $k['id'] ?>">
@@ -130,58 +146,46 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         <?php if ($k['tipe_input'] === 'teks'): ?>
                             <!-- Teks input -->
                             <input type="hidden" name="tipe_aturan" value="teks">
-                            <div class="form-group" style="margin-bottom: 12px;">
+                            <div class="form-group" style="margin-bottom: 15px;">
                                 <label style="font-size: 12px; font-weight: 600;">Pilihan / Label</label>
                                 <input type="text" name="teks" class="form-control" 
                                        placeholder="Contoh: Kayu, Tidak Bekerja" required
-                                       style="font-size: 13px;">
-                                <small class="text-muted">Teks yang akan muncul sebagai pilihan dropdown bagi petugas.</small>
+                                       style="font-size: 13px; margin-bottom: 6px;">
+                                <small class="text-muted" style="display: block; font-size: 11px; line-height: 1.4;">Teks yang akan muncul sebagai pilihan dropdown bagi petugas.</small>
                             </div>
                         <?php elseif ($k['tipe_input'] === 'rupiah'): ?>
                             <!-- Rupiah range -->
                             <input type="hidden" name="tipe_aturan" value="range">
-                            <div class="row" style="margin-bottom: 12px;">
-                                <div class="col-md-6">
-                                    <div class="form-group">
-                                        <label style="font-size: 12px; font-weight: 600;">Dari (Rp)</label>
-                                        <input type="number" step="1" name="batas_bawah" class="form-control" 
-                                               placeholder="Contoh: 1000000" style="font-size: 13px;">
-                                    </div>
-                                </div>
-                                <div class="col-md-6">
-                                    <div class="form-group">
-                                        <label style="font-size: 12px; font-weight: 600;">Sampai (Rp)</label>
-                                        <input type="number" step="1" name="batas_atas" class="form-control" 
-                                               placeholder="Contoh: 1900000" style="font-size: 13px;">
-                                    </div>
-                                </div>
+                            <div class="form-group" style="margin-bottom: 15px;">
+                                <label style="font-size: 12px; font-weight: 600;">Dari (Rp)</label>
+                                <input type="text" name="batas_bawah" class="form-control format-rupiah" 
+                                       placeholder="Contoh: Rp 1.000.000" style="font-size: 13px;">
+                            </div>
+                            <div class="form-group" style="margin-bottom: 15px;">
+                                <label style="font-size: 12px; font-weight: 600;">Sampai (Rp)</label>
+                                <input type="text" name="batas_atas" class="form-control format-rupiah" 
+                                       placeholder="Contoh: Rp 1.900.000" style="font-size: 13px;">
                             </div>
                         <?php else: ?>
                             <!-- Angka range -->
                             <input type="hidden" name="tipe_aturan" value="range">
-                            <div class="row" style="margin-bottom: 12px;">
-                                <div class="col-md-6">
-                                    <div class="form-group">
-                                        <label style="font-size: 12px; font-weight: 600;">Batas Bawah (≥)</label>
-                                        <input type="number" step="0.01" name="batas_bawah" class="form-control" 
-                                               placeholder="Contoh: 1" style="font-size: 13px;">
-                                    </div>
-                                </div>
-                                <div class="col-md-6">
-                                    <div class="form-group">
-                                        <label style="font-size: 12px; font-weight: 600;">Batas Atas (≤)</label>
-                                        <input type="number" step="0.01" name="batas_atas" class="form-control" 
-                                               placeholder="Contoh: 1" style="font-size: 13px;">
-                                    </div>
-                                </div>
+                            <div class="form-group" style="margin-bottom: 15px;">
+                                <label style="font-size: 12px; font-weight: 600;">Batas Bawah (≥)</label>
+                                <input type="number" step="0.01" name="batas_bawah" class="form-control" 
+                                       placeholder="Contoh: 1" style="font-size: 13px;">
+                            </div>
+                            <div class="form-group" style="margin-bottom: 15px;">
+                                <label style="font-size: 12px; font-weight: 600;">Batas Atas (≤)</label>
+                                <input type="number" step="0.01" name="batas_atas" class="form-control" 
+                                       placeholder="Contoh: 1" style="font-size: 13px;">
                             </div>
                         <?php endif; ?>
                         
-                        <div class="form-group" style="margin-bottom: 15px;">
+                        <div class="form-group" style="margin-bottom: 20px;">
                             <label style="font-size: 12px; font-weight: 600;">Skor / Nilai Baku</label>
                             <input type="number" step="0.01" name="nilai" class="form-control" required 
-                                   placeholder="Contoh: 1, 2, 3" style="font-size: 13px;">
-                            <small class="text-muted">Skor yang digunakan dalam perhitungan SAW/VIKOR.</small>
+                                   placeholder="Contoh: 1, 2, 3" style="font-size: 13px; margin-bottom: 6px;">
+                            <small class="text-muted" style="display: block; font-size: 11px; line-height: 1.4;">Skor yang digunakan dalam perhitungan SAW/VIKOR.</small>
                         </div>
                         
                         <button type="submit" class="btn btn-primary btn-sm" style="width: 100%;">
@@ -189,9 +193,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         </button>
                     </form>
                 </div>
+                <?php endif; ?>
                 
                 <!-- Daftar Aturan yang Sudah Ada -->
-                <div style="padding: 20px;">
+                <div style="flex: 1; padding: 20px; min-width: 300px; background: #ffffff; border-radius: 0 8px 8px 0;">
                     <h4 style="font-size: 14px; margin: 0 0 15px 0; color: var(--text-primary);">
                         <i class="fas fa-list-ol" style="color: var(--accent);"></i> Aturan Penilaian Saat Ini
                     </h4>
@@ -222,11 +227,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                                         } else {
                                             if ($b !== null && $a !== null) {
                                                 // If both are the same, show as a single value
-                                                if ((float)$b === (float)$a) echo "$b Orang";
-                                                else echo "$b — $a";
+                                                if ((float)$b === (float)$a) echo ((float)$b) . " Orang";
+                                                else echo ((float)$b) . " — " . ((float)$a);
                                             }
-                                            elseif ($b !== null) echo "≥ $b";
-                                            elseif ($a !== null) echo "≤ $a";
+                                            elseif ($b !== null) echo "≥ " . ((float)$b);
+                                            elseif ($a !== null) echo "≤ " . ((float)$a);
                                             else echo "Semua Angka";
                                         }
                                         ?>
@@ -237,7 +242,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                                 <div class="rule-score">
                                     <span class="score-badge">Nilai <?= (float)$rule['nilai'] ?></span>
                                 </div>
+                                <?php if (!$isReadOnly): ?>
                                 <div class="rule-actions">
+                                    <button type="button" class="btn btn-sm btn-warning" 
+                                            style="margin-right: 4px;"
+                                            onclick='editRule(<?= json_encode([
+                                                "id" => $rule["id"],
+                                                "tipe_aturan" => $rule["tipe_aturan"],
+                                                "batas_bawah" => $rule["batas_bawah"],
+                                                "batas_atas" => $rule["batas_atas"],
+                                                "teks" => $rule["teks"],
+                                                "nilai" => $rule["nilai"],
+                                                "tipe_input" => $k["tipe_input"]
+                                            ]) ?>)'
+                                            title="Edit Aturan">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
                                     <a href="pengaturan_nilai.php?delete_rule=<?= $rule['id'] ?>" 
                                        class="btn btn-sm btn-danger" 
                                        onclick="return confirm('Yakin hapus aturan ini?')"
@@ -245,6 +265,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                                         <i class="fas fa-trash-alt"></i>
                                     </a>
                                 </div>
+                                <?php endif; ?>
                             </div>
                             <?php endforeach; ?>
                         </div>
@@ -317,8 +338,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     gap: 12px;
     padding: 10px 14px;
     border-radius: 8px;
-    background: var(--bg-main);
+    background: #ffffff;
     border: 1px solid var(--border-light);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
     transition: all 0.2s;
 }
 .rule-item:hover {
@@ -397,6 +419,168 @@ document.addEventListener('DOMContentLoaded', function() {
         <?php endif; ?>
     <?php endforeach; ?>
 });
+
+function editRule(data) {
+    document.getElementById('edit_rule_id').value = data.id;
+    document.getElementById('edit_tipe_aturan').value = data.tipe_aturan;
+    document.getElementById('edit_nilai').value = data.nilai;
+    
+    if (data.tipe_aturan === 'teks') {
+        document.getElementById('edit_teks_container').style.display = 'block';
+        document.getElementById('edit_range_container').style.display = 'none';
+        document.getElementById('edit_teks').value = data.teks;
+        document.getElementById('edit_teks').required = true;
+    } else {
+        document.getElementById('edit_teks_container').style.display = 'none';
+        document.getElementById('edit_range_container').style.display = 'block';
+        document.getElementById('edit_teks').required = false;
+        
+        document.getElementById('edit_batas_bawah').value = data.batas_bawah !== null ? data.batas_bawah : '';
+        document.getElementById('edit_batas_atas').value = data.batas_atas !== null ? data.batas_atas : '';
+        
+        if (data.tipe_input === 'rupiah') {
+            document.getElementById('label_edit_bawah').innerText = 'Dari (Rp)';
+            document.getElementById('label_edit_atas').innerText = 'Sampai (Rp)';
+            document.getElementById('edit_batas_bawah').classList.add('format-rupiah');
+            document.getElementById('edit_batas_atas').classList.add('format-rupiah');
+            document.getElementById('edit_batas_bawah').value = data.batas_bawah !== null ? formatRupiah(data.batas_bawah.toString(), 'Rp') : '';
+            document.getElementById('edit_batas_atas').value = data.batas_atas !== null ? formatRupiah(data.batas_atas.toString(), 'Rp') : '';
+        } else {
+            document.getElementById('label_edit_bawah').innerText = 'Batas Bawah (≥)';
+            document.getElementById('label_edit_atas').innerText = 'Batas Atas (≤)';
+            document.getElementById('edit_batas_bawah').classList.remove('format-rupiah');
+            document.getElementById('edit_batas_atas').classList.remove('format-rupiah');
+            document.getElementById('edit_batas_bawah').value = data.batas_bawah !== null ? data.batas_bawah : '';
+            document.getElementById('edit_batas_atas').value = data.batas_atas !== null ? data.batas_atas : '';
+        }
+    }
+    
+    document.getElementById('editRuleModalOverlay').style.display = 'flex';
+}
+
+function closeEditModal() {
+    document.getElementById('editRuleModalOverlay').style.display = 'none';
+}
+
+function formatRupiah(angka, prefix) {
+    if (!angka) return '';
+    let number_string = angka.toString().replace(/[^,\d]/g, ''),
+        split = number_string.split(','),
+        sisa = split[0].length % 3,
+        rupiah = split[0].substr(0, sisa),
+        ribuan = split[0].substr(sisa).match(/\d{3}/gi);
+
+    if (ribuan) {
+        let separator = sisa ? '.' : '';
+        rupiah += separator + ribuan.join('.');
+    }
+    rupiah = split[1] != undefined ? rupiah + ',' + split[1] : rupiah;
+    return prefix === undefined ? rupiah : (rupiah ? 'Rp ' + rupiah : '');
+}
+
+document.addEventListener('input', function(e) {
+    if (e.target.classList.contains('format-rupiah')) {
+        e.target.value = formatRupiah(e.target.value, 'Rp');
+    }
+});
+
+document.querySelectorAll('form').forEach(form => {
+    form.addEventListener('submit', function() {
+        this.querySelectorAll('.format-rupiah').forEach(input => {
+            input.value = input.value.replace(/[^0-9]/g, '');
+        });
+    });
+});
 </script>
+
+<style>
+/* Custom Modal Style */
+.custom-modal-overlay {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.5);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+}
+.custom-modal {
+    background: #fff;
+    width: 400px;
+    max-width: 90%;
+    border-radius: 8px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+    overflow: hidden;
+}
+.custom-modal-header {
+    padding: 15px 20px;
+    border-bottom: 1px solid var(--border-light);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.custom-modal-header h5 { margin: 0; font-size: 16px; font-weight: 600; color: var(--text-primary); }
+.custom-modal-close {
+    background: none; border: none; font-size: 20px; cursor: pointer; color: var(--text-muted); padding: 0; line-height: 1;
+}
+.custom-modal-close:hover { color: var(--text-primary); }
+.custom-modal-body { padding: 20px; }
+.custom-modal-footer {
+    padding: 15px 20px;
+    border-top: 1px solid var(--border-light);
+    text-align: right;
+    background: var(--bg-main);
+}
+</style>
+
+<!-- Modal Edit Rule -->
+<div class="custom-modal-overlay" id="editRuleModalOverlay">
+    <div class="custom-modal">
+        <div class="custom-modal-header">
+            <h5>Edit Aturan Penilaian</h5>
+            <button type="button" class="custom-modal-close" onclick="closeEditModal()">&times;</button>
+        </div>
+        <form method="POST" action="pengaturan_nilai.php">
+            <div class="custom-modal-body">
+                <input type="hidden" name="action" value="edit_rule">
+                <input type="hidden" name="rule_id" id="edit_rule_id">
+                <input type="hidden" name="tipe_aturan" id="edit_tipe_aturan">
+                
+                <div id="edit_teks_container" style="display: none; margin-bottom: 15px;">
+                    <div class="form-group">
+                        <label style="font-size: 12px; font-weight: 600;">Pilihan / Label</label>
+                        <input type="text" name="teks" id="edit_teks" class="form-control" style="font-size: 13px;">
+                    </div>
+                </div>
+                
+                <div id="edit_range_container" style="display: none; margin-bottom: 15px;">
+                    <div style="display: flex; gap: 15px;">
+                        <div style="flex: 1;">
+                            <div class="form-group">
+                                <label style="font-size: 12px; font-weight: 600;" id="label_edit_bawah">Batas Bawah</label>
+                                <input type="text" step="any" name="batas_bawah" id="edit_batas_bawah" class="form-control" style="font-size: 13px;">
+                            </div>
+                        </div>
+                        <div style="flex: 1;">
+                            <div class="form-group">
+                                <label style="font-size: 12px; font-weight: 600;" id="label_edit_atas">Batas Atas</label>
+                                <input type="text" step="any" name="batas_atas" id="edit_batas_atas" class="form-control" style="font-size: 13px;">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label style="font-size: 12px; font-weight: 600;">Skor / Nilai Baku</label>
+                    <input type="number" step="0.01" name="nilai" id="edit_nilai" class="form-control" required style="font-size: 13px;">
+                </div>
+            </div>
+            <div class="custom-modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="closeEditModal()">Batal</button>
+                <button type="submit" class="btn btn-primary btn-sm">Simpan</button>
+            </div>
+        </form>
+    </div>
+</div>
 
 <?php require_once __DIR__ . '/../../includes/footer.php'; ?>

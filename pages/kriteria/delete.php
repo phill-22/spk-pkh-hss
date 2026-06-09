@@ -1,11 +1,11 @@
 <?php
 // pages/kriteria/delete.php
-require_once __DIR__ . '/../../config/app.php';
-require_once __DIR__ . '/../../classes/Auth.php';
-require_once __DIR__ . '/../../classes/Database.php';
-
-$auth = new Auth();
+require_once __DIR__ . '/../../includes/header.php';
 $auth->checkAccess(['admin', 'petugas']);
+
+if ($role === 'pimpinan' || $isArsip) {
+    die("Akses ditolak.");
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id'])) {
     $id = $_POST['id'];

@@ -3,19 +3,23 @@
 require_once __DIR__ . '/../../includes/header.php';
 $auth->checkAccess(['admin', 'petugas', 'pimpinan']);
 
+if ($isArsip && $role === 'petugas') {
+    header("Location: " . base_url('pages/dashboard.php'));
+    exit;
+}
+
 require_once __DIR__ . '/../../classes/Alternatif.php';
 require_once __DIR__ . '/../../classes/Periode.php';
 
 $alternatifModel = new Alternatif();
 $periodeModel = new Periode();
-$isReadOnly = ($role === 'pimpinan');
+$isReadOnly = ($role === 'pimpinan' || $isArsip);
 
 // Filters
 $filterPeriode = $_GET['periode_id'] ?? $globalPeriodeId;
 $search = $_GET['search'] ?? '';
 
 $alternatifs = $alternatifModel->getAll($filterPeriode ?: null, $search ?: null);
-$periodes = $periodeModel->getAll();
 
 // Messages
 $msg = $_GET['msg'] ?? '';
@@ -52,19 +56,11 @@ $msg = $_GET['msg'] ?? '';
     <div class="card-body" style="padding: 15px 25px;">
         <form method="GET" class="filter-form">
             <div class="filter-group">
-                <label><i class="fas fa-filter"></i> Filter:</label>
-                <select name="periode_id" class="form-control form-control-sm">
-                    <option value="">Semua Periode</option>
-                    <?php foreach ($periodes as $p): ?>
-                        <option value="<?= $p['id'] ?>" <?= $filterPeriode == $p['id'] ? 'selected' : '' ?>>
-                            <?= htmlspecialchars($p['nama']) ?> (<?= $p['jumlah_alternatif'] ?> data)
-                        </option>
-                    <?php endforeach; ?>
-                </select>
+                <label><i class="fas fa-filter"></i> Pencarian:</label>
                 <input type="text" name="search" class="form-control form-control-sm" 
                        placeholder="Cari nama/NIK/alamat..." value="<?= htmlspecialchars($search) ?>">
                 <button type="submit" class="btn btn-sm btn-primary"><i class="fas fa-search"></i> Cari</button>
-                <?php if ($filterPeriode || $search): ?>
+                <?php if ($search): ?>
                     <a href="index.php" class="btn btn-sm btn-secondary"><i class="fas fa-times"></i> Reset</a>
                 <?php endif; ?>
             </div>
@@ -80,7 +76,7 @@ $msg = $_GET['msg'] ?? '';
     </div>
     <div class="card-body">
         <div class="table-responsive">
-            <table class="table">
+            <table class="table datatable">
                 <thead>
                     <tr>
                         <th>No</th>
@@ -135,8 +131,8 @@ $msg = $_GET['msg'] ?? '';
                     </tr>
                     <?php endforeach; ?>
                     <?php if (empty($alternatifs)): ?>
-                    <tr><td colspan="7" style="text-align:center;">
-                        <?= ($filterPeriode || $search) ? 'Tidak ada data yang sesuai filter.' : 'Belum ada data calon penerima.' ?>
+                    <tr><td colspan="<?= $isReadOnly ? '6' : '7' ?>" style="text-align:center;">
+                        <?= ($search) ? 'Tidak ada data yang sesuai pencarian.' : 'Belum ada data calon penerima di periode ini.' ?>
                     </td></tr>
                     <?php endif; ?>
                 </tbody>

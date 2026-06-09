@@ -29,7 +29,7 @@ $current_dir = basename(dirname($_SERVER['PHP_SELF']));
         </li>
         <?php endif; ?>
 
-        <?php if (in_array($role, ['admin', 'petugas'])): ?>
+        <?php if (in_array($role, ['admin'])): ?>
         <li class="sidebar-section">
             <span class="menu-text sidebar-section-text">DATA MASTER</span>
         </li>
@@ -40,35 +40,45 @@ $current_dir = basename(dirname($_SERVER['PHP_SELF']));
             </a>
         </li>
 
-        <?php if ($role == 'admin'): ?>
         <li>
             <a href="<?= base_url('pages/kriteria/pengaturan_nilai.php') ?>" class="<?= $current_page == 'pengaturan_nilai.php' ? 'active' : '' ?>">
                 <i class="fas fa-cogs"></i> <span class="menu-text">Pengaturan Penilaian</span>
             </a>
         </li>
-        <?php endif; ?>
 
         <li>
             <a href="<?= base_url('pages/periode/index.php') ?>" class="<?= $current_dir == 'periode' ? 'active' : '' ?>">
                 <i class="fas fa-calendar-alt"></i> <span class="menu-text">Periode Penilaian</span>
             </a>
         </li>
-        
-        <li>
-            <a href="<?= base_url('pages/alternatif/index.php') ?>" class="<?= $current_dir == 'alternatif' ? 'active' : '' ?>">
-                <i class="fas fa-user-friends"></i> <span class="menu-text">Calon Penerima</span>
-            </a>
-        </li>
+        <?php endif; ?>
 
+        <?php if (in_array($role, ['admin', 'petugas'])): ?>
         <li class="sidebar-section">
             <span class="menu-text sidebar-section-text">TRANSAKSI & PERHITUNGAN</span>
         </li>
 
         <li>
+            <a href="<?= base_url('pages/alternatif/index.php') ?>" class="<?= ($current_dir == 'alternatif' && $current_page != 'survei_ulang.php') ? 'active' : '' ?>">
+                <i class="fas fa-user-friends"></i> <span class="menu-text">Calon Penerima</span>
+            </a>
+        </li>
+        
+        <?php if ($role == 'petugas'): ?>
+        <li>
+            <a href="<?= base_url('pages/alternatif/survei_ulang.php') ?>" class="<?= $current_page == 'survei_ulang.php' ? 'active' : '' ?>">
+                <i class="fas fa-redo"></i> <span class="menu-text">Daftar Survei Ulang</span>
+            </a>
+        </li>
+        <?php endif; ?>
+
+        <?php if (!$isArsip): ?>
+        <li>
             <a href="<?= base_url('pages/nilai/index.php') ?>" class="<?= ($current_dir == 'nilai' && $current_page == 'index.php') ? 'active' : '' ?>">
                 <i class="fas fa-edit"></i> <span class="menu-text">Input Nilai Alternatif</span>
             </a>
         </li>
+        <?php endif; ?>
 
         <li>
             <a href="<?= base_url('pages/nilai/hasil.php') ?>" class="<?= ($current_dir == 'nilai' && $current_page == 'hasil.php') ? 'active' : '' ?>">
@@ -115,6 +125,7 @@ $current_dir = basename(dirname($_SERVER['PHP_SELF']));
             </a>
         </li>
         <?php endif; ?>
+        <?php if (in_array($role, ['admin', 'pimpinan'])): ?>
         <li class="sidebar-section">
             <span class="menu-text sidebar-section-text">EVALUASI & KEPUTUSAN</span>
         </li>
@@ -142,6 +153,7 @@ $current_dir = basename(dirname($_SERVER['PHP_SELF']));
                 <i class="fas fa-trophy"></i> <span class="menu-text">Rangking Keseluruhan</span>
             </a>
         </li>
+        <?php endif; ?>
 
     </ul>
 </aside>

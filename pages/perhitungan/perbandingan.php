@@ -1,12 +1,10 @@
 <?php
 // pages/perhitungan/perbandingan.php
 require_once __DIR__ . '/../../includes/header.php';
-$auth->checkAccess(['admin', 'petugas', 'pimpinan']);
+$auth->checkAccess(['admin', 'pimpinan']);
 
-require_once __DIR__ . '/../../classes/Periode.php';
-$periodeModel = new Periode();
-$activePeriodes = $periodeModel->getActive();
-$selectedPeriodeId = $_GET['periode_id'] ?? ($activePeriodes[0]['id'] ?? null);
+
+$selectedPeriodeId = $globalPeriodeId ?? null;
 
 $hasilSaw = [];
 $hasilVikor = [];
@@ -77,27 +75,6 @@ if ($selectedPeriodeId) {
     </div>
 </div>
 
-<!-- Filter Periode -->
-<div class="card mb-4">
-    <div class="card-body" style="padding: 15px 25px;">
-        <form method="GET" class="filter-form">
-            <div class="filter-group">
-                <label><i class="fas fa-calendar-alt"></i> Pilih Periode:</label>
-                <select name="periode_id" class="form-control form-control-sm" onchange="this.form.submit()">
-                    <?php if (empty($activePeriodes)): ?>
-                        <option value="">-- Tidak ada periode aktif --</option>
-                    <?php else: ?>
-                        <?php foreach ($activePeriodes as $p): ?>
-                            <option value="<?= $p['id'] ?>" <?= $selectedPeriodeId == $p['id'] ? 'selected' : '' ?>>
-                                <?= htmlspecialchars($p['nama']) ?>
-                            </option>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
-                </select>
-            </div>
-        </form>
-    </div>
-</div>
 
 <?php if (empty($saw_raw) || empty($vikor_raw)): ?>
     <div class="alert alert-warning">
@@ -110,19 +87,15 @@ if ($selectedPeriodeId) {
         <div class="card-header"><h3 class="card-title">Matriks Perbandingan Ranking</h3></div>
         <div class="card-body">
             <div class="table-responsive">
-                <table class="table table-bordered">
+                <table class="table table-bordered datatable">
                     <thead style="background: var(--bg-main);">
                         <tr>
-                            <th rowspan="2" style="vertical-align: middle;">Calon Penerima (Alternatif)</th>
-                            <th colspan="2" style="text-align: center; background: #DBEAFE;">Metode SAW</th>
-                            <th colspan="2" style="text-align: center; background: #FEF08A;">Metode VIKOR</th>
-                            <th rowspan="2" style="vertical-align: middle; text-align: center;">Selisih Ranking</th>
-                        </tr>
-                        <tr>
-                            <th style="text-align: center;">Nilai (V)</th>
-                            <th style="text-align: center; font-weight: bold;">Rank</th>
-                            <th style="text-align: center;">Indeks (Q)</th>
-                            <th style="text-align: center; font-weight: bold;">Rank</th>
+                            <th style="vertical-align: middle;">Calon Penerima (Alternatif)</th>
+                            <th style="text-align: center; background: #DBEAFE;">Nilai (V) SAW</th>
+                            <th style="text-align: center; background: #DBEAFE; font-weight: bold;">Rank SAW</th>
+                            <th style="text-align: center; background: #FEF08A;">Indeks (Q) VIKOR</th>
+                            <th style="text-align: center; background: #FEF08A; font-weight: bold;">Rank VIKOR</th>
+                            <th style="vertical-align: middle; text-align: center;">Selisih Ranking</th>
                         </tr>
                     </thead>
                     <tbody>
