@@ -23,6 +23,7 @@ $alternatifs = $alternatifModel->getAll($filterPeriode ?: null, $search ?: null)
 
 // Messages
 $msg = $_GET['msg'] ?? '';
+$errorMsg = $_GET['error'] ?? '';
 ?>
 
 <div class="page-header">
@@ -49,6 +50,10 @@ $msg = $_GET['msg'] ?? '';
         <?php if (isset($_GET['count'])): ?>Berhasil: <?= (int)$_GET['count'] ?> data.<?php endif; ?>
         <?php if (isset($_GET['skipped']) && $_GET['skipped'] > 0): ?> Dilewati (duplikat): <?= (int)$_GET['skipped'] ?>.<?php endif; ?>
     </div>
+<?php endif; ?>
+
+<?php if ($errorMsg): ?>
+    <div class="alert alert-danger"><i class="fas fa-exclamation-triangle"></i> <?= htmlspecialchars($errorMsg) ?></div>
 <?php endif; ?>
 
 <!-- Filter & Search -->
@@ -83,9 +88,11 @@ $msg = $_GET['msg'] ?? '';
                         <th>NIK</th>
                         <th>Nama KK</th>
                         <th>Alamat</th>
+                        <th>Kecamatan</th>
+                        <th>Desa</th>
                         <th>No. HP</th>
                         <th>Periode</th>
-                        <?php if (!$isReadOnly): ?><th>Aksi</th><?php endif; ?>
+                        <th>Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -103,18 +110,32 @@ $msg = $_GET['msg'] ?? '';
                                 <?= htmlspecialchars(mb_strimwidth($a['alamat'], 0, 50, '...')) ?>
                             </span>
                         </td>
+                        <td>
+                            <span class="badge" style="background-color: #e2e8f0; color: #475569; font-weight: 500;">
+                                <i class="fas fa-map-marker-alt"></i> <?= htmlspecialchars($a['wilayah'] ?: 'Belum Diatur') ?>
+                            </span>
+                        </td>
+                        <td>
+                            <span class="badge" style="background-color: #e2e8f0; color: #475569; font-weight: 500;">
+                                <?= htmlspecialchars($a['desa'] ?? '-') ?>
+                            </span>
+                        </td>
                         <td><?= htmlspecialchars($a['no_hp'] ?: '-') ?></td>
                         <td>
                             <span class="badge badge-periode">
                                 <i class="fas fa-calendar"></i> <?= htmlspecialchars($a['periode_nama']) ?>
                             </span>
                         </td>
-                        <?php if (!$isReadOnly): ?>
                         <td>
                             <div class="btn-group">
                                 <a href="detail.php?id=<?= $a['id'] ?>" class="btn btn-sm btn-info-custom" title="Detail">
                                     <i class="fas fa-eye"></i>
                                 </a>
+                                <?php if (!$isReadOnly): ?>
+                                <?php 
+                                $isVerified = in_array($a['verifikasi_status'] ?? '', ['disetujui', 'ditolak']);
+                                if (!$isVerified): 
+                                ?>
                                 <a href="form.php?id=<?= $a['id'] ?>" class="btn btn-sm btn-warning" title="Edit">
                                     <i class="fas fa-edit"></i>
                                 </a>
@@ -125,13 +146,21 @@ $msg = $_GET['msg'] ?? '';
                                         <i class="fas fa-trash"></i>
                                     </button>
                                 </form>
+                                <?php else: ?>
+                                <button type="button" class="btn btn-sm btn-secondary" title="Tidak dapat diedit (Sudah diverifikasi Pimpinan)" disabled>
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-secondary" title="Tidak dapat dihapus (Sudah diverifikasi Pimpinan)" disabled>
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                                <?php endif; ?>
+                                <?php endif; ?>
                             </div>
                         </td>
-                        <?php endif; ?>
                     </tr>
                     <?php endforeach; ?>
                     <?php if (empty($alternatifs)): ?>
-                    <tr><td colspan="<?= $isReadOnly ? '6' : '7' ?>" style="text-align:center;">
+                    <tr><td colspan="<?= $isReadOnly ? '7' : '8' ?>" style="text-align:center;">
                         <?= ($search) ? 'Tidak ada data yang sesuai pencarian.' : 'Belum ada data calon penerima di periode ini.' ?>
                     </td></tr>
                     <?php endif; ?>

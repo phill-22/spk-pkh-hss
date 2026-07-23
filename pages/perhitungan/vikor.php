@@ -61,8 +61,17 @@ $isReadOnly = ($role === 'pimpinan' || $isArsip);
 
 <!-- Periode dipilih dari header global -->
 
-
-<?php if ($selectedPeriodeId && !$isDataLengkap): ?>
+<?php if ($globalPeriodeId === 'all'): ?>
+    <div class="card" style="border-top: 4px solid var(--warning);">
+        <div class="card-body" style="text-align: center; padding: 40px 20px;">
+            <i class="fas fa-exclamation-triangle" style="font-size: 48px; color: var(--warning); margin-bottom: 20px;"></i>
+            <h3>Mode Semua Periode Aktif</h3>
+            <p style="color: var(--text-secondary); max-width: 600px; margin: 0 auto;">
+                Untuk melakukan perhitungan VIKOR, silakan pilih <strong>satu periode spesifik</strong> melalui menu di pojok kanan atas layar.
+            </p>
+        </div>
+    </div>
+<?php elseif ($selectedPeriodeId && !$isDataLengkap): ?>
     <div class="alert alert-danger">
         <i class="fas fa-exclamation-triangle"></i> 
         <strong>Peringatan!</strong> Data matriks nilai belum ada yang lengkap dinilai untuk periode ini. 
@@ -116,48 +125,83 @@ $isReadOnly = ($role === 'pimpinan' || $isArsip);
         </div>
     </div>
 
-    <!-- 2. Perhitungan Utility Measure (S) dan Regret Measure (R) -->
+    <!-- 1.5 Matriks Normalisasi (N) -->
     <div class="card mb-4">
-        <div class="card-header"><h3 class="card-title">2. Nilai Utility (S) dan Regret (R)</h3></div>
+        <div class="card-header"><h3 class="card-title">2. Matriks Normalisasi (N)</h3></div>
         <div class="card-body">
             <div class="table-responsive">
                 <table class="table table-bordered datatable">
                     <thead style="background: var(--bg-main);">
                         <tr>
                             <th>Alternatif</th>
-                            <th style="text-align: center; background: #DBEAFE;">Nilai S (Σ)</th>
-                            <th style="text-align: center; background: #FEF08A;">Nilai R (Max)</th>
+                            <?php foreach ($result['kriteria'] as $k): ?>
+                                <th style="text-align: center;"><?= $k['kode'] ?></th>
+                            <?php endforeach; ?>
                         </tr>
                     </thead>
                     <tbody>
                         <?php foreach ($result['hasil'] as $h): ?>
                         <tr>
                             <td><?= htmlspecialchars($h['alternatif']['nama_kk']) ?></td>
-                            <td style="text-align: center; font-weight: bold;"><?= round($h['s'], 5) ?></td>
-                            <td style="text-align: center; font-weight: bold;"><?= round($h['r'], 5) ?></td>
+                            <?php foreach ($result['kriteria'] as $k): ?>
+                                <td style="text-align: center;"><?= round($h['n_parts'][$k['id']], 5) ?></td>
+                            <?php endforeach; ?>
                         </tr>
                         <?php endforeach; ?>
-                            </tbody>
-                            <tfoot>
-                                <tr style="background: #F8FAFC;">
-                                    <td><strong>Nilai Terbaik (Minimum)</strong></td>
-                                    <td style="text-align: center; color: green; font-weight:bold;">S* = <?= round($result['s_star'], 5) ?></td>
-                                    <td style="text-align: center; color: green; font-weight:bold;">R* = <?= round($result['r_star'], 5) ?></td>
-                                </tr>
-                                <tr style="background: #F8FAFC;">
-                                    <td><strong>Nilai Terburuk (Maksimum)</strong></td>
-                                    <td style="text-align: center; color: red; font-weight:bold;">S- = <?= round($result['s_min'], 5) ?></td>
-                                    <td style="text-align: center; color: red; font-weight:bold;">R- = <?= round($result['r_min'], 5) ?></td>
-                                </tr>
-                            </tfoot>
+                    </tbody>
                 </table>
             </div>
         </div>
     </div>
 
-    <!-- 3. Perhitungan Index VIKOR (Q) dan Ranking -->
+    <!-- 3. Matriks Terbobot (W * N) & Nilai Utility (S) dan Regret (R) -->
     <div class="card mb-4">
-        <div class="card-header"><h3 class="card-title">3. Indeks VIKOR (Q) & Ranking</h3></div>
+        <div class="card-header"><h3 class="card-title">3. Matriks Terbobot (V = W × N) & Nilai Utility (S) & Regret (R)</h3></div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-bordered datatable">
+                    <thead style="background: var(--bg-main);">
+                        <tr>
+                            <th style="vertical-align: middle;">Alternatif</th>
+                            <?php foreach ($result['kriteria'] as $k): ?>
+                                <th style="text-align: center; vertical-align: middle;"><?= $k['kode'] ?><br><small>W: <?= round($result['weights'][$k['id']], 4) ?></small></th>
+                            <?php endforeach; ?>
+                            <th style="text-align: center; background: #DBEAFE; vertical-align: middle;">Nilai S (Utility)</th>
+                            <th style="text-align: center; background: #FEF08A; vertical-align: middle;">Nilai R (Regret)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($result['hasil'] as $h): ?>
+                        <tr>
+                            <td><?= htmlspecialchars($h['alternatif']['nama_kk']) ?></td>
+                            <?php foreach ($result['kriteria'] as $k): ?>
+                                <td style="text-align: center;"><?= round($h['s_parts'][$k['id']], 5) ?></td>
+                            <?php endforeach; ?>
+                            <td style="text-align: center; font-weight: bold; background: #EFF6FF;"><?= round($h['s'], 5) ?></td>
+                            <td style="text-align: center; font-weight: bold; background: #FEFCE8;"><?= round($h['r'], 5) ?></td>
+                        </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                    <tfoot>
+                        <tr style="background: #F8FAFC;">
+                            <td style="text-align:right;" colspan="<?= count($result['kriteria']) + 1 ?>"><strong>Nilai Terbaik (S* / R*)</strong></td>
+                            <td style="text-align: center; color: green; font-weight:bold; background: #EFF6FF;">S* = <?= round($result['s_star'], 5) ?></td>
+                            <td style="text-align: center; color: green; font-weight:bold; background: #FEFCE8;">R* = <?= round($result['r_star'], 5) ?></td>
+                        </tr>
+                        <tr style="background: #F8FAFC;">
+                            <td style="text-align:right;" colspan="<?= count($result['kriteria']) + 1 ?>"><strong>Nilai Terburuk (S- / R-)</strong></td>
+                            <td style="text-align: center; color: red; font-weight:bold; background: #EFF6FF;">S- = <?= round($result['s_min'], 5) ?></td>
+                            <td style="text-align: center; color: red; font-weight:bold; background: #FEFCE8;">R- = <?= round($result['r_min'], 5) ?></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. Perhitungan Index VIKOR (Q) dan Ranking -->
+    <div class="card mb-4">
+        <div class="card-header"><h3 class="card-title">4. Indeks VIKOR (Q) & Ranking</h3></div>
         <div class="card-body">
             <div class="alert alert-info-custom">
                 Bobot Mekanisme (v) = <strong><?= $result['v'] ?></strong> (konsensus maksimal)
@@ -221,6 +265,48 @@ $isReadOnly = ($role === 'pimpinan' || $isArsip);
             <?php endif; ?>
         </div>
     </div>
+
+    <!-- 6. Kesimpulan Akhir -->
+    <?php if (!empty($result['hasil'])): 
+        $terbaik = $result['hasil'][0];
+    ?>
+    <div class="card mb-4" style="border-top: 4px solid #3B82F6;">
+        <div class="card-header"><h3 class="card-title">Kesimpulan Akhir</h3></div>
+        <div class="card-body">
+            <p style="font-size: 15px; line-height: 1.6;">
+                Berdasarkan perhitungan menggunakan metode <strong>VIKOR</strong>, alternatif yang menempati <strong>Peringkat 1</strong> dengan nilai Indeks Q terkecil (terbaik) adalah 
+                <strong style="color: #1D4ED8; font-size: 18px;"><?= htmlspecialchars($terbaik['alternatif']['nama_kk']) ?></strong> 
+                (NIK: <?= htmlspecialchars($terbaik['alternatif']['nik']) ?>) 
+                dengan nilai Q = <strong><?= round($terbaik['q'], 5) ?></strong>.
+            </p>
+            
+            <hr style="margin: 15px 0;">
+            
+            <?php if ($result['kondisi'] && $result['kondisi']['c1_passed'] && $result['kondisi']['c2_passed']): ?>
+                <div class="alert alert-success" style="margin-bottom: 0;">
+                    <i class="fas fa-check-circle" style="font-size: 20px; float: left; margin-right: 15px; margin-top: 3px;"></i>
+                    <div>
+                        <strong style="font-size: 15px;">Solusi Kompromi Tunggal Sah!</strong><br>
+                        Karena syarat <strong>C1 (Keunggulan Meyakinkan)</strong> dan <strong>C2 (Stabilitas Keputusan)</strong> telah terpenuhi seluruhnya, maka calon penerima atas nama <strong><?= htmlspecialchars($terbaik['alternatif']['nama_kk']) ?></strong> dinyatakan sah secara mutlak sebagai rekomendasi penerima prioritas tertinggi tanpa ada tandingan yang setara.
+                    </div>
+                </div>
+            <?php elseif ($result['kondisi']): 
+                $runnerUp = isset($result['hasil'][1]) ? htmlspecialchars($result['hasil'][1]['alternatif']['nama_kk']) : '';
+            ?>
+                <div class="alert alert-warning" style="margin-bottom: 0;">
+                    <i class="fas fa-exclamation-circle" style="font-size: 20px; float: left; margin-right: 15px; margin-top: 3px;"></i>
+                    <div>
+                        <strong style="font-size: 15px;">Terdapat Sekumpulan Solusi Kompromi (Setara)</strong><br>
+                        Meskipun <strong><?= htmlspecialchars($terbaik['alternatif']['nama_kk']) ?></strong> menduduki peringkat pertama, namun terdapat kegagalan pada evaluasi Syarat Kompromi 
+                        (<?= !$result['kondisi']['c1_passed'] ? 'C1' : '' ?><?= (!$result['kondisi']['c1_passed'] && !$result['kondisi']['c2_passed']) ? ' dan ' : '' ?><?= !$result['kondisi']['c2_passed'] ? 'C2' : '' ?>). 
+                        Secara akademis, VIKOR merekomendasikan peringkat pertama (<?= htmlspecialchars($terbaik['alternatif']['nama_kk']) ?>) 
+                        <?= $runnerUp ? "dan peringkat kedua ($runnerUp)" : "" ?> sebagai sekumpulan alternatif yang kualitasnya setara (tidak ada yang unggul mutlak satu sama lain).
+                    </div>
+                </div>
+            <?php endif; ?>
+        </div>
+    </div>
+    <?php endif; ?>
 
 <?php endif; ?>
 

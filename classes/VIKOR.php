@@ -58,6 +58,7 @@ class VIKOR {
             $s_val = 0;
             $r_val = 0;
             $s_parts = [];
+            $n_parts = [];
             $xArr = [];
 
             foreach ($kriteria as $k) {
@@ -71,11 +72,14 @@ class VIKOR {
                 
                 $denominator = $f_s - $f_m;
                 if ($denominator == 0) {
+                    $n_val = 0;
                     $val = 0;
                 } else {
-                    $val = $w * ($f_s - $x) / $denominator;
+                    $n_val = abs(($f_s - $x) / $denominator);
+                    $val = $w * $n_val;
                 }
                 
+                $n_parts[$id] = $n_val;
                 $s_parts[$id] = $val;
                 $s_val += $val;
                 if ($val > $r_val) {
@@ -86,6 +90,7 @@ class VIKOR {
             $hasil[] = [
                 'alternatif' => $d['alternatif'],
                 'x' => $xArr,
+                'n_parts' => $n_parts,
                 's_parts' => $s_parts,
                 's' => $s_val,
                 'r' => $r_val,
@@ -105,8 +110,8 @@ class VIKOR {
             $s = $h['s'];
             $r = $h['r'];
             
-            $q1 = ($s_min - $s_star) == 0 ? 0 : $v * ($s - $s_star) / ($s_min - $s_star);
-            $q2 = ($r_min - $r_star) == 0 ? 0 : (1 - $v) * ($r - $r_star) / ($r_min - $r_star);
+            $q1 = ($s_min - $s_star) == 0 ? 0 : ($v * ($s - $s_star) / ($s_min - $s_star));
+            $q2 = ($r_min - $r_star) == 0 ? 0 : ((1 - $v) * ($r - $r_star) / ($r_min - $r_star));
             
             $h['q'] = $q1 + $q2;
             $h['is_kompromi'] = false; // Initialize to prevent undefined key error

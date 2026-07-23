@@ -12,7 +12,7 @@ class Verifikasi {
     /**
      * Get list of alternatives for verification, including their rankings from SAW and VIKOR.
      */
-    public function getListForVerification($periodeId, $filterStatus = null) {
+    public function getListForVerification($periodeId, $filterStatus = null, $wilayahFilter = null) {
         $sql = "SELECT 
                 a.id as alternatif_id, 
                 a.nik, 
@@ -23,7 +23,8 @@ class Verifikasi {
                 v.ranking as vikor_rank,
                 v.nilai_q as vikor_val,
                 v.is_kompromi,
-                dm.ranking_manual,
+                ha.ranking as ranking_akhir,
+                dm.status_kuota,
                 vf.id as verifikasi_id,
                 vf.status,
                 vf.catatan,
@@ -31,14 +32,20 @@ class Verifikasi {
                 vf.is_updated,
                 u.nama_lengkap as verifikator
              FROM alternatif a
+             INNER JOIN data_manual dm ON a.id = dm.alternatif_id AND dm.periode_id = a.periode_id AND dm.status_kuota = 1
              LEFT JOIN hasil_saw s ON a.id = s.alternatif_id AND s.periode_id = a.periode_id
              LEFT JOIN hasil_vikor v ON a.id = v.alternatif_id AND v.periode_id = a.periode_id
-             LEFT JOIN data_manual dm ON a.id = dm.alternatif_id AND dm.periode_id = a.periode_id
+             LEFT JOIN hasil_akhir ha ON a.id = ha.alternatif_id AND ha.periode_id = a.periode_id
              LEFT JOIN verifikasi vf ON a.id = vf.alternatif_id AND vf.periode_id = a.periode_id
              LEFT JOIN users u ON vf.verified_by = u.id
              WHERE a.periode_id = ?";
         
         $params = [$periodeId];
+
+        if ($wilayahFilter) {
+            $sql .= " AND a.wilayah = ?";
+            $params[] = $wilayahFilter;
+        }
 
         if ($filterStatus) {
             if ($filterStatus === 'menunggu') {
@@ -49,7 +56,7 @@ class Verifikasi {
             }
         }
 
-        $sql .= " ORDER BY COALESCE(v.ranking, s.ranking, 9999) ASC";
+        $sql .= " ORDER BY ha.ranking ASC";
 
         return $this->db->query($sql, $params)->fetchAll();
     }
@@ -109,6 +116,7 @@ class Verifikasi {
              FROM (
                 SELECT a.id, v.status 
                 FROM alternatif a 
+                INNER JOIN data_manual dm ON a.id = dm.alternatif_id AND dm.periode_id = a.periode_id AND dm.status_kuota = 1
                 LEFT JOIN verifikasi v ON a.id = v.alternatif_id AND v.periode_id = a.periode_id
                 WHERE a.periode_id = ?
              ) as base",

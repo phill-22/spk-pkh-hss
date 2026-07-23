@@ -16,6 +16,7 @@ $hasManualData = false;
 $evaluasiSaved = [];
 $evaluasiSAW = null;
 $evaluasiVIKOR = null;
+$evaluasiBORDA = null;
 
 $alternatifList = [];
 
@@ -25,37 +26,20 @@ if ($selectedPeriodeId) {
     
     // Handle Save Manual Data
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isArsip && in_array($role, ['admin', 'petugas'])) {
-        if (isset($_POST['save_manual']) || isset($_POST['save_single'])) {
-            $altIdsToSave = [];
-            
-            if (isset($_POST['save_single'])) {
-                // Simpan satu per satu
-                $altIdsToSave = [$_POST['save_single']];
-            } else {
-                // Simpan sebagian / semua yang dicentang
-                $altIdsToSave = $_POST['selected_alts'] ?? [];
-            }
+        if (isset($_POST['save_manual'])) {
+            $altIdsToSave = $_POST['selected_alts'] ?? [];
 
-            if (!empty($altIdsToSave)) {
-                foreach ($altIdsToSave as $altId) {
-                    $rank = $_POST['ranking'][$altId] ?? '';
-                    $rankVal = empty($rank) ? 9999 : (int)$rank;
-                    
-                    $evalModel->saveDataManual($selectedPeriodeId, $altId, $rankVal);
-                }
-                
-                // Auto calculate after save
-                $evalModel->evaluateAndSave($selectedPeriodeId);
-                
-                $periodeInfo = $periodeModel->getById($selectedPeriodeId);
-                $periodeNama = $periodeInfo ? 'Periode ' . $periodeInfo['nama'] : "Periode ID $selectedPeriodeId";
-                $auth->logActivity($_SESSION['user_id'], 'EVALUATE', "Menginput sebagian/semua akurasi sistem untuk $periodeNama");
-                
-                header("Location: index.php?periode_id=$selectedPeriodeId&msg=evaluated");
-                exit;
-            } else {
-                $error_msg_save = "Pilih minimal satu data yang dicentang untuk disimpan.";
-            }
+            $evalModel->setAllKuota($selectedPeriodeId, $altIdsToSave);
+            
+            // Auto calculate after save
+            $evalModel->evaluateAndSave($selectedPeriodeId);
+            
+            $periodeInfo = $periodeModel->getById($selectedPeriodeId);
+            $periodeNama = $periodeInfo ? 'Periode ' . $periodeInfo['nama'] : "Periode ID $selectedPeriodeId";
+            $auth->logActivity($_SESSION['user_id'], 'SET_KUOTA', "Menetapkan daftar kuota penerima untuk $periodeNama");
+            
+            header("Location: index.php?periode_id=$selectedPeriodeId&msg=evaluated");
+            exit;
         }
     }
 
@@ -71,24 +55,26 @@ if ($selectedPeriodeId) {
         foreach ($evaluasiSaved as $ev) {
             if ($ev['metode'] === 'SAW') $evaluasiSAW = $ev;
             if ($ev['metode'] === 'VIKOR') $evaluasiVIKOR = $ev;
+            if ($ev['metode'] === 'BORDA') $evaluasiBORDA = $ev;
         }
         
         // Fetch detailed comparison for charts
         $evaluasiSAW['detail_data'] = $evalModel->evaluate($selectedPeriodeId, 'SAW');
         $evaluasiVIKOR['detail_data'] = $evalModel->evaluate($selectedPeriodeId, 'VIKOR');
+        $evaluasiBORDA['detail_data'] = $evalModel->evaluate($selectedPeriodeId, 'BORDA');
     }
 }
 ?>
 
 <div class="page-header">
     <div>
-        <h2 class="page-title"><i class="fas fa-chart-line"></i> Evaluasi Akurasi Sistem</h2>
-        <p class="page-subtitle">Komparasi hasil perhitungan SAW & VIKOR terhadap keputusan manual Dinas Sosial</p>
+        <h2 class="page-title"><i class="fas fa-check-square"></i> Penetapan Kuota & Evaluasi Akurasi</h2>
+        <p class="page-subtitle">Pilih calon penerima yang masuk ke dalam kuota dan evaluasi akurasi sistem (SAW, VIKOR, Borda)</p>
     </div>
     <?php if ($hasManualData && !isset($_GET['edit']) && !$isArsip && in_array($role, ['admin', 'petugas'])): ?>
     <div class="page-actions">
         <a href="?periode_id=<?= $selectedPeriodeId ?>&edit=1" class="btn btn-outline-secondary" style="background:#fff;border:1px solid #ccc;color:#333;margin-right:10px;padding:8px 15px;border-radius:4px;">
-            <i class="fas fa-edit"></i> Edit Data Manual
+            <i class="fas fa-edit"></i> Edit Penetapan Kuota
         </a>
         <form method="POST" style="display:inline;">
             <button type="submit" name="hitung_evaluasi" class="btn btn-primary">
@@ -100,10 +86,20 @@ if ($selectedPeriodeId) {
 </div>
 
 <?php if (isset($_GET['msg']) && $_GET['msg'] === 'evaluated'): ?>
-    <div class="alert alert-success"><i class="fas fa-check-circle"></i> Evaluasi akurasi berhasil dihitung dan disimpan!</div>
+    <div class="alert alert-success"><i class="fas fa-check-circle"></i> Daftar kuota berhasil ditetapkan dan evaluasi akurasi telah dihitung!</div>
 <?php endif; ?>
 
-<?php if ($selectedPeriodeId): ?>
+<?php if ($globalPeriodeId === 'all'): ?>
+    <div class="card" style="border-top: 4px solid var(--warning);">
+        <div class="card-body" style="text-align: center; padding: 40px 20px;">
+            <i class="fas fa-exclamation-triangle" style="font-size: 48px; color: var(--warning); margin-bottom: 20px;"></i>
+            <h3>Mode Semua Periode Aktif</h3>
+            <p style="color: var(--text-secondary); max-width: 600px; margin: 0 auto;">
+                Untuk melihat dan menetapkan daftar kuota, silakan pilih <strong>satu periode spesifik</strong> melalui menu di pojok kanan atas layar.
+            </p>
+        </div>
+    </div>
+<?php elseif ($selectedPeriodeId): ?>
     <?php if (!$isArsip && (!$hasManualData || isset($_GET['edit']))): ?>
         <?php if (empty($alternatifList)): ?>
             <div class="alert alert-warning"><i class="fas fa-info-circle"></i> Belum ada data alternatif calon penerima pada periode ini.</div>
@@ -111,169 +107,225 @@ if ($selectedPeriodeId) {
             <form method="POST" id="formManual">
                 <div class="card mb-4">
                     <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
-                        <h3 class="card-title">Penentuan Layak / Tidak Layak (Ground Truth)</h3>
-                        <button type="submit" name="save_manual" class="btn btn-success btn-sm">
-                            <i class="fas fa-save"></i> Simpan & Hitung Akurasi
+                        <h3 class="card-title">Penetapan Kuota Penerima Bantuan</h3>
+                        <button type="submit" name="save_manual" class="btn btn-success btn-sm" <?= (!isset($hasBordaRanking) ? '' : (!$hasBordaRanking ? 'disabled' : '')) ?> id="btnSaveTop">
+                            <i class="fas fa-save"></i> Simpan Kuota & Hitung Akurasi
                         </button>
                     </div>
                     <div class="card-body">
                         <?php 
-                        $hasSawRanking = false;
+                        $hasBordaRanking = false;
                         foreach ($alternatifList as $alt) {
-                            if ($alt['ranking_saw'] !== null) {
-                                $hasSawRanking = true;
+                            if ($alt['ranking_akhir'] !== null) {
+                                $hasBordaRanking = true;
                                 break;
                             }
                         }
                         ?>
                         
-                        <?php if (!$hasSawRanking): ?>
-                            <div class="alert alert-warning">
-                                <i class="fas fa-exclamation-triangle"></i> <strong>Peringatan!</strong> Anda belum memproses perhitungan SAW untuk periode ini. 
-                                Disarankan untuk memproses SAW terlebih dahulu agar sistem dapat menampilkan urutan rekomendasi otomatis, sehingga Anda cukup menyesuaikan sisanya.
+                        <script>
+                            // Sync disabled state for top button since PHP runs sequentially
+                            document.getElementById('btnSaveTop').disabled = <?= !$hasBordaRanking ? 'true' : 'false' ?>;
+                        </script>
+                        <?php 
+                        $hasBordaRanking = false;
+                        foreach ($alternatifList as $alt) {
+                            if ($alt['ranking_akhir'] !== null) {
+                                $hasBordaRanking = true;
+                                break;
+                            }
+                        }
+                        ?>
+                        
+                        <?php if (!$hasBordaRanking): ?>
+                            <div class="alert alert-danger">
+                                <i class="fas fa-exclamation-triangle"></i> <strong>Peringatan!</strong> Anda belum memproses perhitungan akhir (Borda) untuk periode ini. 
+                                Anda <strong>tidak dapat menetapkan kuota</strong>. Silakan proses di menu <a href="../nilai/index.php?periode_id=<?= $selectedPeriodeId ?>" style="font-weight:bold; text-decoration:underline; color:inherit;">Perhitungan SPK</a> terlebih dahulu.
                             </div>
                         <?php endif; ?>
 
                         <div class="alert alert-info-custom" style="padding: 15px 20px; font-size: 14px; margin-bottom: 20px; line-height: 1.6;">
                             <i class="fas fa-info-circle text-primary" style="font-size: 1.2em; margin-right: 5px;"></i>
-                            <strong>Panduan dan Informasi:</strong><br>
+                            <strong>Panduan Pengisian:</strong><br>
                             <ul style="margin-top: 8px; margin-bottom: 0; padding-left: 20px;">
-                                <li>Di bawah ini adalah daftar calon penerima yang diurutkan berdasarkan prioritas sistem (SAW).</li>
-                                <li><strong>Rekomendasi Ranking</strong> didapatkan dengan cara menjumlahkan Ranking SAW dan Ranking VIKOR (Borda count / penggabungan ranking). Alternatif dengan total terkecil menempati Rekomendasi Ranking 1, dan seterusnya. Ini memberikan rekomendasi dari gabungan kedua metode.</li>
-                                <li>Tugas Anda adalah memverifikasi urutan (*Ground Truth*). Jika urutan dari sistem dirasa kurang tepat, Anda dapat menyesuaikannya dengan mengubah angka pada kolom <strong>Manual Rank (Dinsos)</strong>.</li>
+                                <li>Daftar ini diurutkan otomatis berdasarkan <strong>Rank Gabungan (Borda)</strong>.</li>
+                                <li>Centang kotak pada kolom <strong>Masuk Kuota</strong> untuk memilih siapa saja yang akan diajukan ke Pimpinan.</li>
+                                <li>Gunakan fitur <strong>Quick Set Kuota</strong> di bawah ini untuk otomatis mencentang N orang teratas.</li>
                             </ul>
                         </div>
 
-                        <div style="margin-bottom: 15px; display: flex; gap: 10px;">
-                            <button type="button" class="btn btn-sm btn-outline-primary" onclick="copyRank('saw')"><i class="fas fa-copy"></i> Isi Otomatis dari Rank SAW</button>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="copyRank('vikor')"><i class="fas fa-copy"></i> Isi Otomatis dari Rank VIKOR</button>
-                            <button type="button" class="btn btn-sm btn-outline-warning" onclick="copyRank('rekomendasi')"><i class="fas fa-magic"></i> Isi Otomatis dari Rekomendasi</button>
+                        <div style="margin-bottom: 15px; display: flex; gap: 10px; align-items: center; background: #F3F4F6; padding: 10px; border-radius: 6px;">
+                            <label style="margin: 0; font-weight: bold; color: #374151;">Quick Set Kuota:</label>
+                            <input type="number" id="quickSetN" class="form-control" style="width: 80px;" placeholder="Jml" min="1" <?= !$hasBordaRanking ? 'disabled' : '' ?>>
+                            <button type="button" class="btn btn-sm btn-primary" onclick="applyQuickSet()" <?= !$hasBordaRanking ? 'disabled' : '' ?>><i class="fas fa-magic"></i> Terapkan</button>
+                            <span style="font-size: 12px; color: #6B7280; margin-left: 10px;">(Akan mencentang otomatis baris 1 sampai N teratas)</span>
                         </div>
 
                         <div class="table-responsive" style="max-height: 600px; overflow-y: auto;">
-                            <?php if (!empty($error_msg_save)): ?>
-                                <div class="alert alert-danger"><i class="fas fa-exclamation-circle"></i> <?= $error_msg_save ?></div>
-                            <?php endif; ?>
                             <table class="table table-bordered table-hover" id="evaluasiTable">
                                 <thead style="background: var(--bg-main); position: sticky; top: 0; z-index: 10; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
                                     <tr>
-                                        <th style="width: 40px; text-align: center;"><input type="checkbox" id="checkAll" checked title="Pilih Semua"></th>
+                                        <th style="width: 40px; text-align: center;"><input type="checkbox" id="checkAll" title="Pilih Semua"></th>
                                         <th style="width: 50px;">No</th>
                                         <th style="min-width: 150px;">NIK</th>
                                         <th style="min-width: 250px;">Nama Kepala Keluarga</th>
                                         <th style="width: 100px; text-align: center; background: #EFF6FF; color: #1E40AF;">Rank SAW</th>
                                         <th style="width: 100px; text-align: center; background: #F3E8FF; color: #6B21A8;">Rank VIKOR</th>
-                                        <th style="width: 100px; text-align: center; background: #FFFBEB; color: #B45309;" title="Gabungan otomatis dari SAW dan VIKOR">Rekomendasi</th>
-                                        <th style="width: 150px; text-align: center; background: #ECFDF5;">Manual Rank (Dinsos)</th>
-                                        <th style="width: 100px; text-align: center;">Aksi</th>
+                                        <th style="width: 100px; text-align: center; background: #FEF3C7; color: #92400E;">Rank Gabungan (Borda)</th>
+                                        <th style="width: 120px; text-align: center; background: #ECFDF5; color: #065F46;">Masuk Kuota</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <?php $no=1; foreach ($alternatifList as $alt): 
-                                        $defaultRank = $alt['ranking_manual'] !== null ? $alt['ranking_manual'] : $alt['ranking_saw'];
-                                    ?>
-                                    <tr data-saw="<?= $alt['ranking_saw'] ?>" data-vikor="<?= $alt['ranking_vikor'] ?>" data-rekomendasi="<?= $alt['rekomendasi_rank'] ?>">
-                                        <td style="text-align: center; vertical-align: middle;">
-                                            <input type="checkbox" name="selected_alts[]" value="<?= $alt['id'] ?>" class="row-check" checked>
+                                    <?php $no=1; foreach ($alternatifList as $alt): ?>
+                                    <tr style="background: #ffffff; cursor: pointer;" onclick="toggleRowCheckbox(this, event)">
+                                        <td style="text-align: center; vertical-align: middle;" onclick="event.stopPropagation()">
+                                            <input type="checkbox" name="selected_alts[]" value="<?= $alt['id'] ?>" class="row-check" <?= $alt['status_kuota'] ? 'checked' : '' ?> <?= !$hasBordaRanking ? 'disabled' : '' ?>>
                                         </td>
-                                        <td style="text-align: center; vertical-align: middle;"><?= $no++ ?></td>
-                                        <td style="vertical-align: middle;"><?= htmlspecialchars($alt['nik']) ?></td>
+                                        <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 16px; color: #6B7280;"><?= $no++ ?></td>
                                         <td style="vertical-align: middle;">
-                                            <strong><?= htmlspecialchars($alt['nama_kk']) ?></strong>
+                                            <span style="font-family: monospace; color: #4B5563; font-size: 13px;"><?= htmlspecialchars($alt['nik']) ?></span>
+                                        </td>
+                                        <td style="vertical-align: middle;">
+                                            <strong style="font-size: 15px; color: #111827;"><?= htmlspecialchars($alt['nama_kk']) ?></strong>
                                             <?php if (!empty($alt['info_kriteria'])): ?>
-                                            <div style="display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px;">
-                                                <?php foreach ($alt['info_kriteria'] as $info): ?>
-                                                    <span style="font-size: 11px; background: #f3f4f6; border: 1px solid #e5e7eb; padding: 2px 6px; border-radius: 4px; color: #4b5563;">
-                                                        <?= htmlspecialchars($info) ?>
-                                                    </span>
-                                                <?php endforeach; ?>
+                                            <div style="margin-top: 5px;">
+                                                <button type="button" class="btn btn-xs btn-outline-info" onclick="toggleKriteria('kriteria-<?= $alt['id'] ?>', event)" style="font-size: 11px; padding: 2px 8px;">
+                                                    <i class="fas fa-list-ul"></i> Lihat Detail Kondisi
+                                                </button>
                                             </div>
                                             <?php endif; ?>
                                         </td>
                                         <td style="text-align: center; vertical-align: middle;">
-                                            <?php if ($alt['ranking_saw']): ?>
-                                                <span class="badge" style="background: #DBEAFE; color: #1D4ED8; font-size: 14px; padding: 6px 10px; border: 1px solid #BFDBFE;">
-                                                    <?= $alt['ranking_saw'] ?>
+                                            <?= $alt['ranking_saw'] ?: '-' ?>
+                                        </td>
+                                        <td style="text-align: center; vertical-align: middle;">
+                                            <?= $alt['ranking_vikor'] ?: '-' ?>
+                                        </td>
+                                        <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 16px;">
+                                            <?php if (isset($alt['ranking_akhir']) && $alt['ranking_akhir']): ?>
+                                                <span class="badge" style="background: #FEF3C7; color: #92400E; font-size: 14px; padding: 6px 10px; border: 1px solid #FDE68A;">
+                                                    <?= $alt['ranking_akhir'] ?>
                                                 </span>
                                             <?php else: ?>
                                                 <span style="color: #9CA3AF;">-</span>
                                             <?php endif; ?>
                                         </td>
-                                        <td style="text-align: center; vertical-align: middle;">
-                                            <?php if (isset($alt['ranking_vikor']) && $alt['ranking_vikor']): ?>
-                                                <span class="badge" style="background: #F3E8FF; color: #6B21A8; font-size: 14px; padding: 6px 10px; border: 1px solid #E9D5FF;">
-                                                    <?= $alt['ranking_vikor'] ?>
-                                                </span>
-                                            <?php else: ?>
-                                                <span style="color: #9CA3AF;">-</span>
-                                            <?php endif; ?>
-                                        </td>
-                                        <td style="text-align: center; vertical-align: middle;">
-                                            <span class="badge" style="background: #FEF3C7; color: #B45309; font-size: 14px; padding: 6px 10px; border: 1px solid #FDE68A;">
-                                                <?= $alt['rekomendasi_rank'] ?>
-                                            </span>
-                                        </td>
-                                        <td style="text-align: center; padding: 10px;">
-                                            <input type="number" 
-                                                   name="ranking[<?= $alt['id'] ?>]" 
-                                                   value="<?= htmlspecialchars((string)$defaultRank) ?>" 
-                                                   class="form-control" 
-                                                   style="text-align: center; font-weight: bold; width: 100px; margin: 0 auto;"
-                                                   min="1" required>
-                                        </td>
-                                        <td style="text-align: center; vertical-align: middle;">
-                                            <button type="submit" name="save_single" value="<?= $alt['id'] ?>" class="btn btn-sm btn-primary" title="Simpan baris ini saja">
-                                                <i class="fas fa-save"></i>
-                                            </button>
+                                        <td style="text-align: center; vertical-align: middle;" onclick="event.stopPropagation()">
+                                            <div class="custom-control custom-switch" style="display: inline-block;">
+                                                <!-- A duplicated checkbox for UI switch look. They are synced via JS -->
+                                                <input type="checkbox" name="dummy_switch_<?= $alt['id'] ?>" class="row-check-switch" <?= $alt['status_kuota'] ? 'checked' : '' ?> <?= !$hasBordaRanking ? 'disabled' : '' ?> style="transform: scale(1.5);">
+                                            </div>
                                         </td>
                                     </tr>
+                                    <?php if (!empty($alt['info_kriteria'])): ?>
+                                    <tr id="kriteria-<?= $alt['id'] ?>" style="display: none; background: #F3F4F6;">
+                                        <td colspan="8" style="padding: 15px 20px; border-bottom: 2px solid #E5E7EB;" onclick="event.stopPropagation()">
+                                            <div style="font-weight: bold; margin-bottom: 12px; color: #374151; font-size: 13px;"><i class="fas fa-info-circle"></i> Rincian Kondisi Keluarga:</div>
+                                            <div style="display: flex; flex-wrap: wrap; gap: 12px;">
+                                                <?php foreach ($alt['info_kriteria'] as $info): 
+                                                    $parts = explode(':', $info, 2);
+                                                    $label = trim($parts[0] ?? '');
+                                                    $val = trim($parts[1] ?? '');
+                                                ?>
+                                                    <div style="flex: 1 1 200px; background: #ffffff; padding: 10px 14px; border-radius: 6px; border: 1px solid #D1D5DB; box-shadow: 0 1px 2px rgba(0,0,0,0.05); box-sizing: border-box;">
+                                                        <div style="font-size: 11px; color: #6B7280; text-transform: uppercase; letter-spacing: 0.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="<?= htmlspecialchars($label) ?>"><?= htmlspecialchars($label) ?></div>
+                                                        <div style="font-size: 13px; font-weight: 600; color: #111827; margin-top: 4px; word-break: break-word;"><?= htmlspecialchars($val) ?></div>
+                                                    </div>
+                                                <?php endforeach; ?>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    <?php endif; ?>
                                     <?php endforeach; ?>
                                 </tbody>
                             </table>
                         </div>
                     </div>
                     <div class="card-footer" style="padding: 15px 25px; border-top: 1px solid var(--border); background: #F9FAFB; text-align: right;">
-                        <button type="submit" name="save_manual" class="btn btn-success">
-                            <i class="fas fa-save"></i> Simpan yang Dicentang & Hitung Akurasi
+                        <button type="submit" name="save_manual" class="btn btn-success" <?= !$hasBordaRanking ? 'disabled' : '' ?>>
+                            <i class="fas fa-save"></i> Simpan Kuota & Hitung Akurasi
                         </button>
                     </div>
                 </div>
             </form>
             <script>
-            document.addEventListener('DOMContentLoaded', function() {
-                // Gunakan native HTML table agar value input tidak hilang saat di-submit
-                // Check All Logic
-
-                // Needs to handle event delegation because datatable rebuilds the DOM
-                document.addEventListener('change', function(e) {
-                    if (e.target && e.target.id === 'checkAll') {
-                        const rowChecks = document.querySelectorAll('.row-check');
-                        rowChecks.forEach(cb => cb.checked = e.target.checked);
-                    } else if (e.target && e.target.classList.contains('row-check')) {
-                        const checkAll = document.getElementById('checkAll');
-                        const rowChecks = document.querySelectorAll('.row-check');
-                        if (checkAll) {
-                            const allChecked = document.querySelectorAll('.row-check:checked').length === rowChecks.length;
-                            checkAll.checked = allChecked;
-                        }
-                    }
-                });
+            // Synchronize the two checkboxes in the same row
+            document.addEventListener('change', function(e) {
+                if (e.target.classList.contains('row-check') || e.target.classList.contains('row-check-switch')) {
+                    const tr = e.target.closest('tr');
+                    const isChecked = e.target.checked;
+                    tr.querySelector('.row-check').checked = isChecked;
+                    tr.querySelector('.row-check-switch').checked = isChecked;
+                    updateRowHighlight(tr);
+                } else if (e.target.id === 'checkAll') {
+                    const isChecked = e.target.checked;
+                    document.querySelectorAll('.row-check, .row-check-switch').forEach(cb => {
+                        cb.checked = isChecked;
+                        updateRowHighlight(cb.closest('tr'));
+                    });
+                }
             });
-            
-            function copyRank(type) {
-                if (!confirm(`Apakah Anda yakin ingin mengisi Manual Rank (Dinsos) menggunakan ranking ${type.toUpperCase()}?`)) return;
-                
-                const rows = document.querySelectorAll('tbody tr');
-                rows.forEach(row => {
-                    let val = '';
-                    if (type === 'saw') val = row.dataset.saw;
-                    else if (type === 'vikor') val = row.dataset.vikor;
-                    else if (type === 'rekomendasi') val = row.dataset.rekomendasi;
-                    
-                    if (val) {
-                        const input = row.querySelector('input[type="number"]');
-                        if (input) input.value = val;
+
+            function toggleKriteria(id, e) {
+                if (e) e.stopPropagation();
+                var el = document.getElementById(id);
+                if (el.style.display === 'none') {
+                    el.style.display = 'table-row';
+                } else {
+                    el.style.display = 'none';
+                }
+            }
+
+            function toggleRowCheckbox(tr, e) {
+                if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'A' && e.target.tagName !== 'I') {
+                    const cb = tr.querySelector('.row-check');
+                    if (cb && !cb.disabled) {
+                        cb.checked = !cb.checked;
+                        tr.querySelector('.row-check-switch').checked = cb.checked;
+                        updateRowHighlight(tr);
                     }
+                }
+            }
+
+            function updateRowHighlight(tr) {
+                const cb = tr.querySelector('.row-check');
+                if (cb.checked) {
+                    tr.style.background = '#ECFDF5';
+                } else {
+                    tr.style.background = '#ffffff';
+                }
+            }
+
+            // Initial highlight
+            document.querySelectorAll('tbody tr').forEach(tr => updateRowHighlight(tr));
+
+            function applyQuickSet() {
+                const n = parseInt(document.getElementById('quickSetN').value);
+                if (isNaN(n) || n < 1) {
+                    alert('Silakan masukkan jumlah kuota yang valid.');
+                    return;
+                }
+
+                // Uncheck all first
+                document.querySelectorAll('.row-check, .row-check-switch').forEach(cb => {
+                    if (!cb.disabled) cb.checked = false;
+                });
+                
+                // Check top N data rows only
+                const rows = Array.from(document.querySelectorAll('tbody tr')).filter(tr => tr.querySelector('.row-check'));
+                for (let i = 0; i < n && i < rows.length; i++) {
+                    const tr = rows[i];
+                    const cb = tr.querySelector('.row-check');
+                    if (!cb.disabled) {
+                        cb.checked = true;
+                        tr.querySelector('.row-check-switch').checked = true;
+                        updateRowHighlight(tr);
+                    }
+                }
+                
+                // Ensure highlighting is accurate for all rows
+                document.querySelectorAll('tbody tr').forEach(tr => {
+                    if (tr.querySelector('.row-check')) updateRowHighlight(tr);
                 });
             }
             </script>
@@ -282,7 +334,7 @@ if ($selectedPeriodeId) {
         <div class="alert alert-info" style="padding: 30px; text-align: center;">
             <i class="fas fa-info-circle fa-3x" style="color: #3B82F6; margin-bottom: 15px;"></i>
             <h4 style="margin:0 0 10px 0;">Evaluasi Belum Dihitung</h4>
-            <p style="margin:0 0 20px 0;">Data keputusan manual sudah tersedia, tetapi perhitungan evaluasi akurasi belum dijalankan.</p>
+            <p style="margin:0 0 20px 0;">Data penetapan kuota manual sudah tersedia, tetapi perhitungan evaluasi akurasi belum dijalankan.</p>
             <?php if (!$isArsip && in_array($role, ['admin', 'petugas'])): ?>
             <form method="POST">
                 <button type="submit" name="hitung_evaluasi" class="btn btn-primary" style="font-size:16px; padding: 12px 25px;">
@@ -293,63 +345,30 @@ if ($selectedPeriodeId) {
         </div>
     <?php else: ?>
         
-        <!-- DASHBOARD METRICS -->
-        <div class="row mb-4">
-            <!-- SAW Metrics -->
-            <div class="col-lg-6 mb-3">
-                <div class="card" style="border-top: 4px solid #3B82F6; height: 100%;">
-                    <div class="card-header" style="background: #EFF6FF; border-bottom: 1px solid #BFDBFE;">
-                        <h3 class="card-title" style="color: #1E40AF;"><i class="fas fa-calculator"></i> Performa SAW</h3>
-                    </div>
-                    <div class="card-body">
-                        <div class="row text-center" style="margin-bottom: 20px;">
-                            <div class="col-6">
-                                <h2 style="font-size:26px; color:#2563EB; margin:0;"><?= number_format($evaluasiSAW['exact_match_pct'], 1) ?>%</h2>
-                                <p style="color:#6B7280; font-size:13px; margin:0; font-weight:500;">Exact Match</p>
-                            </div>
-                            <div class="col-6">
-                                <h2 style="font-size:26px; color:#059669; margin:0;"><?= number_format($evaluasiSAW['top_n_match_pct'], 1) ?>%</h2>
-                                <p style="color:#6B7280; font-size:13px; margin:0; font-weight:500;">Top-N Match</p>
-                            </div>
-                        </div>
-                        <div style="text-align:center; padding-top:15px; border-top: 1px dashed #E5E7EB;">
-                            <p style="margin:0; color:#4B5563; font-size:14px;">Spearman Correlation (ρ)</p>
-                            <h3 style="margin:5px 0 0; color:#111827; font-size:24px;"><?= number_format($evaluasiSAW['spearman_correlation'], 4) ?></h3>
-                            <div style="width: 100%; background: #E5E7EB; height: 8px; border-radius: 4px; margin-top:10px;">
-                                <?php $wSaw = max(0, min(100, $evaluasiSAW['spearman_correlation'] * 100)); ?>
-                                <div style="width: <?= $wSaw ?>%; background: #3B82F6; height: 100%; border-radius: 4px;"></div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+        <!-- DASHBOARD METRICS AS TABLE -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h3 class="card-title">Ringkasan Performa Sistem (Akurasi Presisi Kuota)</h3>
             </div>
-            
-            <!-- VIKOR Metrics -->
-            <div class="col-lg-6 mb-3">
-                <div class="card" style="border-top: 4px solid #F59E0B; height: 100%;">
-                    <div class="card-header" style="background: #FEF3C7; border-bottom: 1px solid #FDE68A;">
-                        <h3 class="card-title" style="color: #92400E;"><i class="fas fa-square-root-alt"></i> Performa VIKOR</h3>
-                    </div>
-                    <div class="card-body">
-                        <div class="row text-center" style="margin-bottom: 20px;">
-                            <div class="col-6">
-                                <h2 style="font-size:26px; color:#D97706; margin:0;"><?= number_format($evaluasiVIKOR['exact_match_pct'], 1) ?>%</h2>
-                                <p style="color:#6B7280; font-size:13px; margin:0; font-weight:500;">Exact Match</p>
-                            </div>
-                            <div class="col-6">
-                                <h2 style="font-size:26px; color:#059669; margin:0;"><?= number_format($evaluasiVIKOR['top_n_match_pct'], 1) ?>%</h2>
-                                <p style="color:#6B7280; font-size:13px; margin:0; font-weight:500;">Top-N Match</p>
-                            </div>
-                        </div>
-                        <div style="text-align:center; padding-top:15px; border-top: 1px dashed #E5E7EB;">
-                            <p style="margin:0; color:#4B5563; font-size:14px;">Spearman Correlation (ρ)</p>
-                            <h3 style="margin:5px 0 0; color:#111827; font-size:24px;"><?= number_format($evaluasiVIKOR['spearman_correlation'], 4) ?></h3>
-                            <div style="width: 100%; background: #E5E7EB; height: 8px; border-radius: 4px; margin-top:10px;">
-                                <?php $wVikor = max(0, min(100, $evaluasiVIKOR['spearman_correlation'] * 100)); ?>
-                                <div style="width: <?= $wVikor ?>%; background: #F59E0B; height: 100%; border-radius: 4px;"></div>
-                            </div>
-                        </div>
-                    </div>
+            <div class="card-body">
+                <div class="alert alert-info-custom" style="padding: 10px 15px; font-size: 13px; margin-bottom: 20px;">
+                    <i class="fas fa-info-circle"></i> Tabel ini memperlihatkan persentase kecocokan <strong>Top-<?= $evaluasiSAW['top_n_value'] ?? 'N' ?> (Kuota: <?= $evaluasiSAW['top_n_value'] ?? 0 ?> orang)</strong> antara prediksi sistem dengan ketetapan kuota yang dipilih oleh Admin Dinas Sosial.
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-bordered">
+                        <thead style="background: var(--bg-main);">
+                            <tr>
+                                <th>Metode / Sistem</th>
+                                <th style="text-align:center; background:#FEF3C7; width: 30%;">Top-<?= $evaluasiSAW['top_n_value'] ?? 'N' ?> Match (Akurasi Kuota)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr style="background: #F0FDF4;">
+                                <td style="font-weight:bold; color:#065F46; font-size:16px;"><i class="fas fa-layer-group"></i> Performa Borda (Hasil Integrasi Akhir)</td>
+                                <td style="text-align:center; font-weight:bold; color:#065F46; font-size:20px;"><?= number_format($evaluasiBORDA['top_n_match_pct'] ?? 0, 1) ?>%</td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
             </div>
         </div>
@@ -357,60 +376,65 @@ if ($selectedPeriodeId) {
         <!-- VISUAL COMPARISON TABLE -->
         <div class="card mb-4">
             <div class="card-header">
-                <h3 class="card-title">Tabel Detail Perbandingan Ranking</h3>
+                <h3 class="card-title">Tabel Detail Keputusan Kuota</h3>
             </div>
             <div class="card-body">
-                <div class="alert alert-info-custom" style="padding: 10px 15px; font-size: 13px; margin-bottom: 20px;">
-                    <i class="fas fa-lightbulb"></i> Tabel ini memperlihatkan posisi tiap alternatif menurut perhitungan Sistem (SAW & VIKOR) dibandingkan dengan Keputusan Manual Dinsos.
-                </div>
-                
                 <div class="table-responsive">
                     <table class="table table-bordered">
                         <thead style="background: var(--bg-main);">
                             <tr>
                                 <th>Alternatif</th>
                                 <th style="text-align:center; background:#EFF6FF;">Rank SAW</th>
-                                <th style="text-align:center; background:#FEF3C7;">Rank VIKOR</th>
-                                <th style="text-align:center; background:#ECFDF5; border-left: 2px solid #ccc;">Manual Rank</th>
-                                <th style="text-align:center;">Komparasi SAW</th>
-                                <th style="text-align:center;">Komparasi VIKOR</th>
+                                <th style="text-align:center; background:#F3E8FF;">Rank VIKOR</th>
+                                <th style="text-align:center; background:#FEF3C7;">Rank Borda</th>
+                                <th style="text-align:center; background:#ECFDF5; border-left: 2px solid #ccc;">Keputusan Admin (Kuota)</th>
+                                <th style="text-align:center;">Status Match Borda</th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php 
-                            if (isset($evaluasiSAW['detail_data']['detail'])) {
-                                $details = $evaluasiSAW['detail_data']['detail'];
+                            if (isset($evaluasiBORDA['detail_data']['detail'])) {
+                                $details = $evaluasiBORDA['detail_data']['detail'];
+                                
+                                $sawMap = [];
+                                if (isset($evaluasiSAW['detail_data']['detail'])) {
+                                    foreach ($evaluasiSAW['detail_data']['detail'] as $s) {
+                                        $sawMap[$s['alternatif_id']] = $s;
+                                    }
+                                }
                                 $vikMap = [];
-                                foreach ($evaluasiVIKOR['detail_data']['detail'] as $v) {
-                                    $vikMap[$v['alternatif_id']] = $v;
+                                if (isset($evaluasiVIKOR['detail_data']['detail'])) {
+                                    foreach ($evaluasiVIKOR['detail_data']['detail'] as $v) {
+                                        $vikMap[$v['alternatif_id']] = $v;
+                                    }
                                 }
                                 
-                                foreach ($details as $d): 
-                                    $altId = $d['alternatif_id'];
-                                    $v = $vikMap[$altId];
+                                foreach ($details as $b): 
+                                    $altId = $b['alternatif_id'];
+                                    $s = $sawMap[$altId] ?? null;
+                                    $v = $vikMap[$altId] ?? null;
                                     
-                                    $sDiff = $d['diff'];
-                                    $vDiff = $v['diff'];
+                                    $inQuota = $b['status_kuota'] == 1;
+                                    $isMatch = $b['match'];
                             ?>
-                            <tr>
-                                <td><?= htmlspecialchars($d['nama_kk']) ?></td>
-                                <td style="text-align:center; font-weight:bold; color:#1E40AF;"><?= $d['system_rank'] ?? '-' ?></td>
-                                <td style="text-align:center; font-weight:bold; color:#92400E;"><?= $v['system_rank'] ?? '-' ?></td>
-                                <td style="text-align:center; font-weight:bold; color:#065F46; border-left: 2px solid #ccc;"><?= $d['manual_rank'] ?? '-' ?></td>
-                                
-                                <td style="text-align:center;">
-                                    <?php if ($sDiff === 0): ?>
-                                        <span class="badge badge-status-aktif">✅ Cocok</span>
-                                    <?php elseif ($sDiff !== null): ?>
-                                        <span style="color: <?= $sDiff > 2 ? 'red' : 'orange' ?>; font-weight:bold;">±<?= $sDiff ?></span>
-                                    <?php endif; ?>
+                            <tr style="background: <?= $inQuota ? '#ECFDF5' : '#ffffff' ?>;">
+                                <td><?= htmlspecialchars($b['nama_kk']) ?></td>
+                                <td style="text-align:center; color:#1E40AF;"><?= $s['system_rank'] ?? '-' ?></td>
+                                <td style="text-align:center; color:#6B21A8;"><?= $v['system_rank'] ?? '-' ?></td>
+                                <td style="text-align:center; font-weight:bold; color:#92400E;"><?= $b['system_rank'] ?? '-' ?></td>
+                                <td style="text-align:center; font-weight:bold; color:<?= $inQuota ? '#065F46' : '#9CA3AF' ?>; border-left: 2px solid #ccc;">
+                                    <?= $inQuota ? '<i class="fas fa-check-circle"></i> Masuk Kuota' : '-' ?>
                                 </td>
                                 
                                 <td style="text-align:center;">
-                                    <?php if ($vDiff === 0): ?>
-                                        <span class="badge badge-status-aktif">✅ Cocok</span>
-                                    <?php elseif ($vDiff !== null): ?>
-                                        <span style="color: <?= $vDiff > 2 ? 'red' : 'orange' ?>; font-weight:bold;">±<?= $vDiff ?></span>
+                                    <?php if ($isMatch): ?>
+                                        <span class="badge" style="background:#10B981; color:#fff;">✅ Presisi</span>
+                                    <?php elseif ($inQuota && !$isMatch): ?>
+                                        <span class="badge" style="background:#F59E0B; color:#fff;">⚠️ Diluar Top-N</span>
+                                    <?php elseif (!$inQuota && $b['system_rank'] <= ($evaluasiBORDA['top_n_value'] ?? 0)): ?>
+                                        <span class="badge" style="background:#EF4444; color:#fff;">❌ Tidak Dipilih (Padahal Top-N)</span>
+                                    <?php else: ?>
+                                        <span style="color:#9CA3AF;">-</span>
                                     <?php endif; ?>
                                 </td>
                             </tr>
@@ -423,7 +447,6 @@ if ($selectedPeriodeId) {
                 </div>
             </div>
         </div>
-
     <?php endif; ?>
 <?php endif; ?>
 

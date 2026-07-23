@@ -21,16 +21,30 @@ $latestActivities = [];
 $trendTahun = $_GET['trend_tahun'] ?? date('Y');
 $tahunList = $db->query("SELECT DISTINCT tahun FROM periode ORDER BY tahun DESC")->fetchAll();
 
+$wilayahFilter = ($role === 'petugas') ? ($_SESSION['wilayah'] ?? '') : null;
+
 // Query for Trend Chart (Data Calon Penerima per bulan)
-$trendDataRaw = $db->query("
-    SELECT 
-        p.bulan, 
-        COUNT(a.id) as total_calon
-    FROM periode p
-    LEFT JOIN alternatif a ON p.id = a.periode_id
-    WHERE p.tahun = ?
-    GROUP BY p.bulan
-", [$trendTahun])->fetchAll();
+if ($wilayahFilter) {
+    $trendDataRaw = $db->query("
+        SELECT 
+            p.bulan, 
+            COUNT(a.id) as total_calon
+        FROM periode p
+        LEFT JOIN alternatif a ON p.id = a.periode_id AND a.wilayah = ?
+        WHERE p.tahun = ?
+        GROUP BY p.bulan
+    ", [$wilayahFilter, $trendTahun])->fetchAll();
+} else {
+    $trendDataRaw = $db->query("
+        SELECT 
+            p.bulan, 
+            COUNT(a.id) as total_calon
+        FROM periode p
+        LEFT JOIN alternatif a ON p.id = a.periode_id
+        WHERE p.tahun = ?
+        GROUP BY p.bulan
+    ", [$trendTahun])->fetchAll();
+}
 
 $trendLabels = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 $trendTotal = array_fill(0, 12, 0);
@@ -42,22 +56,43 @@ foreach ($trendDataRaw as $t) {
     }
 }
 
-if ($periodeId) {
+if ($periodeId && $periodeId !== 'all') {
     // Kriteria Aktif
     $k = $db->query("SELECT COUNT(*) as c FROM kriteria WHERE status='aktif'")->fetch();
     $totalKriteria = $k['c'];
 
     // Alternatif pada periode
-    $a = $db->query("SELECT COUNT(*) as c FROM alternatif WHERE periode_id=?", [$periodeId])->fetch();
-    $totalAlternatif = $a['c'];
+    if ($wilayahFilter) {
+        $a = $db->query("SELECT COUNT(*) as c FROM alternatif WHERE periode_id=? AND wilayah=?", [$periodeId, $wilayahFilter])->fetch();
+        $totalAlternatif = $a['c'];
 
-    // Verifikasi stats
-    $vStats = $db->query("
-        SELECT status, COUNT(*) as c 
-        FROM verifikasi 
-        WHERE alternatif_id IN (SELECT id FROM alternatif WHERE periode_id=?) 
-        GROUP BY status
-    ", [$periodeId])->fetchAll();
+        // Verifikasi stats
+        $vStats = $db->query("
+            SELECT status, COUNT(*) as c 
+            FROM verifikasi 
+            WHERE alternatif_id IN (SELECT id FROM alternatif WHERE periode_id=? AND wilayah=?) 
+            GROUP BY status
+        ", [$periodeId, $wilayahFilter])->fetchAll();
+        
+        $nStats = $db->query("
+            SELECT COUNT(DISTINCT alternatif_id) as c 
+            FROM nilai_alternatif 
+            WHERE alternatif_id IN (SELECT id FROM alternatif WHERE periode_id=? AND wilayah=?)
+        ", [$periodeId, $wilayahFilter])->fetch();
+        $totalSudahDinilai = $nStats['c'];
+        $totalBelumDinilai = $totalAlternatif - $totalSudahDinilai;
+    } else {
+        $a = $db->query("SELECT COUNT(*) as c FROM alternatif WHERE periode_id=?", [$periodeId])->fetch();
+        $totalAlternatif = $a['c'];
+
+        // Verifikasi stats
+        $vStats = $db->query("
+            SELECT status, COUNT(*) as c 
+            FROM verifikasi 
+            WHERE alternatif_id IN (SELECT id FROM alternatif WHERE periode_id=?) 
+            GROUP BY status
+        ", [$periodeId])->fetchAll();
+    }
 
     foreach ($vStats as $st) {
         if ($st['status'] === 'disetujui') $totalDisetujui = $st['c'];
@@ -79,34 +114,102 @@ if ($periodeId) {
     $labelSurveiUlang = "Survei Ulang $pctSurveiUlang% (Jumlah $totalSurveiUlang)";
     $labelMenunggu = "Menunggu $pctMenunggu% (Jumlah $totalMenunggu)";
 
-    // Akurasi (Exact Match) from evaluasi
-    $evalSAW = $db->query("SELECT exact_match_pct FROM evaluasi WHERE periode_id=? AND metode='SAW'", [$periodeId])->fetch();
-    if ($evalSAW) $akurasiSAW = (float)$evalSAW['exact_match_pct'];
+    // Get latest evaluasi results for this periode (Borda)
+    $evalBorda = $db->query("SELECT * FROM evaluasi WHERE metode = 'BORDA' AND periode_id = ? ORDER BY id DESC LIMIT 1", [$periodeId])->fetch();
+    $akurasiBORDA = $evalBorda ? $evalBorda['top_n_match_pct'] : 0;
+} elseif ($periodeId === 'all') {
+    // Global stats across all periodes
+    $k = $db->query("SELECT COUNT(*) as c FROM kriteria WHERE status='aktif'")->fetch();
+    $totalKriteria = $k['c'];
 
-    $evalVIKOR = $db->query("SELECT exact_match_pct FROM evaluasi WHERE periode_id=? AND metode='VIKOR'", [$periodeId])->fetch();
-    if ($evalVIKOR) $akurasiVIKOR = (float)$evalVIKOR['exact_match_pct'];
+    if ($wilayahFilter) {
+        $a = $db->query("SELECT COUNT(*) as c FROM alternatif WHERE wilayah=?", [$wilayahFilter])->fetch();
+        $totalAlternatif = $a['c'];
 
-    // Log Activity (Global, just latest 5)
-    $latestActivities = $db->query("
-        SELECT l.*, u.nama_lengkap 
-        FROM log_aktivitas l 
-        JOIN users u ON l.user_id = u.id 
-        ORDER BY l.created_at DESC 
-        LIMIT 5
-    ")->fetchAll();
-    $top5Calon = $db->query("
-        SELECT id, nik, nama_kk, alamat 
-        FROM alternatif 
-        WHERE periode_id = ?
-        ORDER BY id DESC
-        LIMIT 5
-    ", [$periodeId])->fetchAll();
+        $vStats = $db->query("SELECT status, COUNT(*) as c FROM verifikasi WHERE alternatif_id IN (SELECT id FROM alternatif WHERE wilayah=?) GROUP BY status", [$wilayahFilter])->fetchAll();
+        
+        $nStats = $db->query("SELECT COUNT(DISTINCT alternatif_id) as c FROM nilai_alternatif WHERE alternatif_id IN (SELECT id FROM alternatif WHERE wilayah=?)", [$wilayahFilter])->fetch();
+        $totalSudahDinilai = $nStats['c'];
+        $totalBelumDinilai = $totalAlternatif - $totalSudahDinilai;
+    } else {
+        $a = $db->query("SELECT COUNT(*) as c FROM alternatif")->fetch();
+        $totalAlternatif = $a['c'];
+
+        $vStats = $db->query("SELECT status, COUNT(*) as c FROM verifikasi GROUP BY status")->fetchAll();
+    }
+    foreach ($vStats as $v) {
+        if ($v['status'] === 'disetujui') $totalDisetujui = $v['c'];
+        if ($v['status'] === 'ditolak') $totalDitolak = $v['c'];
+        if ($v['status'] === 'menunggu') $totalMenunggu = $v['c'];
+        if ($v['status'] === 'survei_ulang') $totalSurveiUlang = $v['c'];
+    }
+    
+    // Average accuracy across all evaluated periodes
+    $evalBorda = $db->query("SELECT AVG(top_n_match_pct) as avg_ak FROM evaluasi WHERE metode = 'BORDA'")->fetch();
+    $akurasiBORDA = $evalBorda['avg_ak'] ?? 0;
+    
+    // Calculate percentages for chart labels globally
+    $pctDisetujui = $totalAlternatif > 0 ? round(($totalDisetujui / $totalAlternatif) * 100) : 0;
+    $pctDitolak = $totalAlternatif > 0 ? round(($totalDitolak / $totalAlternatif) * 100) : 0;
+    $pctSurveiUlang = $totalAlternatif > 0 ? round(($totalSurveiUlang / $totalAlternatif) * 100) : 0;
+    $pctMenunggu = $totalAlternatif > 0 ? round(($totalMenunggu / $totalAlternatif) * 100) : 0;
+    
+    $labelDisetujui = "Disetujui $pctDisetujui% (Jumlah $totalDisetujui)";
+    $labelDitolak = "Ditolak $pctDitolak% (Jumlah $totalDitolak)";
+    $labelSurveiUlang = "Survei Ulang $pctSurveiUlang% (Jumlah $totalSurveiUlang)";
+    $labelMenunggu = "Menunggu $pctMenunggu% (Jumlah $totalMenunggu)";
+}
+
+// Log Activity (Global, just latest 5)
+$latestActivities = $db->query("
+    SELECT l.*, u.nama_lengkap 
+    FROM log_aktivitas l 
+    JOIN users u ON l.user_id = u.id 
+    ORDER BY l.created_at DESC 
+    LIMIT 5
+")->fetchAll();
+
+if ($periodeId && $periodeId !== 'all') {
+    if ($wilayahFilter) {
+        $top5Calon = $db->query("
+            SELECT id, nik, nama_kk, alamat 
+            FROM alternatif 
+            WHERE periode_id = ? AND wilayah = ?
+            ORDER BY id DESC
+            LIMIT 5
+        ", [$periodeId, $wilayahFilter])->fetchAll();
+    } else {
+        $top5Calon = $db->query("
+            SELECT id, nik, nama_kk, alamat 
+            FROM alternatif 
+            WHERE periode_id = ?
+            ORDER BY id DESC
+            LIMIT 5
+        ", [$periodeId])->fetchAll();
+    }
+} else {
+    if ($wilayahFilter) {
+        $top5Calon = $db->query("
+            SELECT id, nik, nama_kk, alamat 
+            FROM alternatif 
+            WHERE wilayah = ?
+            ORDER BY id DESC
+            LIMIT 5
+        ", [$wilayahFilter])->fetchAll();
+    } else {
+        $top5Calon = $db->query("
+            SELECT id, nik, nama_kk, alamat 
+            FROM alternatif 
+            ORDER BY id DESC
+            LIMIT 5
+        ")->fetchAll();
+    }
 }
 ?>
 
 <div class="page-header">
     <div>
-        <h2 class="page-title"><i class="fas fa-home"></i> Dashboard Eksekutif</h2>
+        <h2 class="page-title"><i class="fas fa-home"></i> <?= $role === 'petugas' ? 'Dashboard Petugas' : 'Dashboard Eksekutif' ?></h2>
         <p class="page-subtitle">Ringkasan statistik Sistem Pendukung Keputusan PKH</p>
     </div>
 </div>
@@ -166,6 +269,37 @@ if ($periodeId) {
             </div>
         </div>
 
+        <?php if ($role === 'petugas'): ?>
+        <!-- Sudah Dinilai -->
+        <div class="card" style="border-left: 4px solid var(--success); height: 100%;">
+            <div class="card-body">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <p style="color: var(--text-muted); font-size: 12px; margin-bottom: 5px; font-weight: 600; text-transform: uppercase;">Sudah Dinilai</p>
+                        <h3 style="margin: 0; font-size: 28px; color: var(--text-dark);"><?= $totalSudahDinilai ?? 0 ?></h3>
+                    </div>
+                    <div style="background: #ECFDF5; color: var(--success); width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px;">
+                        <i class="fas fa-check-double"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Belum Dinilai -->
+        <div class="card" style="border-left: 4px solid var(--warning); height: 100%;">
+            <div class="card-body">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <p style="color: var(--text-muted); font-size: 12px; margin-bottom: 5px; font-weight: 600; text-transform: uppercase;">Belum Dinilai</p>
+                        <h3 style="margin: 0; font-size: 28px; color: var(--text-dark);"><?= $totalBelumDinilai ?? 0 ?></h3>
+                    </div>
+                    <div style="background: #FFFBEB; color: var(--warning); width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px;">
+                        <i class="fas fa-edit"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <?php else: ?>
         <!-- Disetujui -->
         <div class="card" style="border-left: 4px solid var(--success); height: 100%;">
             <div class="card-body">
@@ -195,6 +329,7 @@ if ($periodeId) {
                 </div>
             </div>
         </div>
+        <?php endif; ?>
 
         <!-- Survei Ulang (Menggantikan Akurasi VIKOR) -->
         <div class="card" style="border-left: 4px solid var(--info); height: 100%;">
@@ -228,7 +363,7 @@ if ($periodeId) {
         <!-- Bar Chart: Akurasi Sistem -->
         <div class="card" style="height: 100%;">
             <div class="card-header">
-                <h3 class="card-title"><i class="fas fa-chart-bar"></i> Perbandingan Akurasi Sistem</h3>
+                <h3 class="card-title"><i class="fas fa-bullseye"></i> Akurasi Penetapan Kuota (Borda)</h3>
             </div>
             <div class="card-body">
                 <canvas id="akurasiChart" height="250"></canvas>
@@ -389,45 +524,69 @@ document.addEventListener("DOMContentLoaded", function() {
         });
     }
 
-    // 2. Bar Chart Akurasi
+    // 2. Doughnut Chart Akurasi Borda (Gauge Style)
     const ctxAkurasi = document.getElementById('akurasiChart');
     if (ctxAkurasi) {
         new Chart(ctxAkurasi.getContext('2d'), {
-        type: 'bar',
-        data: {
-            labels: ['SAW', 'VIKOR'],
-            datasets: [{
-                label: 'Akurasi Exact Match (%)',
-                data: [<?= $akurasiSAW ?>, <?= $akurasiVIKOR ?>],
-                backgroundColor: [
-                    'rgba(46, 139, 87, 0.7)', // Primary
-                    'rgba(52, 152, 219, 0.7)' // Info
-                ],
-                borderColor: [
-                    'rgb(46, 139, 87)',
-                    'rgb(52, 152, 219)'
-                ],
-                borderWidth: 1,
-                borderRadius: 4
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            scales: {
-                y: {
-                    beginAtZero: true,
-                    max: 100,
-                    ticks: {
-                        callback: function(value) { return value + '%' }
-                    }
-                }
+            type: 'doughnut',
+            data: {
+                labels: ['Akurasi Presisi', 'Meleset'],
+                datasets: [{
+                    data: [<?= $akurasiBORDA ?>, <?= 100 - $akurasiBORDA ?>],
+                    backgroundColor: [
+                        '#10B981', // Emerald 500
+                        '#E5E7EB'  // Gray 200
+                    ],
+                    borderWidth: 0,
+                    hoverOffset: 4
+                }]
             },
-            plugins: {
-                legend: { display: false }
-            }
-        }
-    });
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                rotation: -90,
+                circumference: 180,
+                plugins: {
+                    legend: { position: 'bottom' },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return context.label + ': ' + context.parsed + '%';
+                            }
+                        }
+                    }
+                },
+                cutout: '75%'
+            },
+            plugins: [{
+                id: 'textCenter',
+                beforeDraw: function(chart) {
+                    var width = chart.width,
+                        height = chart.height,
+                        ctx = chart.ctx;
+                    
+                    ctx.restore();
+                    var fontSize = (height / 114).toFixed(2);
+                    ctx.font = "bold " + fontSize + "em sans-serif";
+                    ctx.textBaseline = "middle";
+                    ctx.fillStyle = "#047857"; // Emerald 700
+                    
+                    var text = "<?= number_format($akurasiBORDA, 1) ?>%",
+                        textX = Math.round((width - ctx.measureText(text).width) / 2),
+                        textY = height / 1.5;
+                    
+                    ctx.fillText(text, textX, textY);
+                    
+                    ctx.font = (fontSize * 0.4) + "em sans-serif";
+                    ctx.fillStyle = "#6B7280";
+                    var text2 = "Top-N Match",
+                        text2X = Math.round((width - ctx.measureText(text2).width) / 2),
+                        text2Y = textY + 25;
+                    ctx.fillText(text2, text2X, text2Y);
+                    ctx.save();
+                }
+            }]
+        });
     }
     <?php endif; ?>
 

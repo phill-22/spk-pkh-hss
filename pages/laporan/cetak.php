@@ -12,13 +12,31 @@ require_once __DIR__ . '/../../classes/Laporan.php';
 $type = $_GET['type'] ?? '';
 $periodeId = $_GET['periode_id'] ?? null;
 
+// Allow some reports to skip periodeId if they are global (like trend)
+// But most require it.
+if (!$periodeId && $type !== 'grafik_tren') {
+    die("Parameter periode tidak lengkap.");
+}
+
 require_once __DIR__ . '/../../classes/Periode.php';
 $periodeModel = new Periode();
-$periodeInfo = $periodeModel->getById($periodeId);
-$periodeNama = $periodeInfo ? 'Periode ' . $periodeInfo['nama'] : "Periode ID $periodeId";
+$periodeStrClean = 'Semua_Periode';
+$periodeNama = 'Semua Periode';
 
-if (!$periodeId || !$type) {
-    die("Parameter tidak lengkap.");
+if ($periodeId) {
+    $periodeInfo = $periodeModel->getById($periodeId);
+    $bulanNamaArr = [
+        1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni',
+        7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
+    ];
+    $strBulan = isset($periodeInfo['bulan']) ? ($bulanNamaArr[(int)$periodeInfo['bulan']] ?? '') : '';
+    $strTahun = $periodeInfo['tahun'] ?? '';
+    $periodeStr = trim($strBulan . ' ' . $strTahun);
+    if (empty($periodeStr)) {
+        $periodeStr = $periodeInfo['nama'] ?? "ID $periodeId";
+    }
+    $periodeNama = 'Periode ' . $periodeStr;
+    $periodeStrClean = preg_replace('/[^a-zA-Z0-9_\-]/', '_', $periodeStr);
 }
 
 $laporanModel = new Laporan();
@@ -27,79 +45,61 @@ $filename = 'laporan.pdf';
 $orientation = 'portrait';
 
 switch ($type) {
-    case 'saw':
-        $html = $laporanModel->generateLaporanSAW($periodeId);
-        $filename = "Laporan_Ranking_SAW_Periode_$periodeId.pdf";
-        $orientation = 'landscape';
-        break;
-        
-    case 'vikor':
-        $html = $laporanModel->generateLaporanVIKOR($periodeId);
-        $filename = "Laporan_Ranking_VIKOR_Periode_$periodeId.pdf";
-        $orientation = 'landscape';
-        break;
-        
-    case 'evaluasi':
-        $html = $laporanModel->generateLaporanEvaluasi($periodeId);
-        $filename = "Laporan_Evaluasi_Akurasi_Periode_$periodeId.pdf";
+    case 'calon_penerima':
+        $html = $laporanModel->generateLaporanCalonPenerima($periodeId);
+        $filename = "Laporan_Calon_Penerima_$periodeStrClean.pdf";
         $orientation = 'portrait';
         break;
+
+    case 'calon_penerima_petugas':
+        $wilayah = $_SESSION['wilayah'] ?? 'Semua Wilayah';
+        $html = $laporanModel->generateLaporanCalonPetugas($periodeId, $wilayah);
+        $filename = "Laporan_Calon_Penerima_Wilayah_{$wilayah}_$periodeStrClean.pdf";
+        $orientation = 'landscape';
+        break;
+
+    case 'nilai_mentah':
+        $html = $laporanModel->generateLaporanNilaiMentah($periodeId);
+        $filename = "Laporan_Nilai_Mentah_$periodeStrClean.pdf";
+        $orientation = 'landscape';
+        break;
+
+    case 'matriks_konversi':
+        $html = $laporanModel->generateLaporanMatriksKonversi($periodeId);
+        $filename = "Laporan_Matriks_Konversi_$periodeStrClean.pdf";
+        $orientation = 'landscape';
+        break;
+
+    case 'hasil_saw':
+        $html = $laporanModel->generateLaporanSAW($periodeId);
+        $filename = "Laporan_Hasil_SAW_$periodeStrClean.pdf";
+        $orientation = 'landscape';
+        break;
+
+    case 'hasil_vikor':
+        $html = $laporanModel->generateLaporanVIKOR($periodeId);
+        $filename = "Laporan_Hasil_VIKOR_$periodeStrClean.pdf";
+        $orientation = 'landscape';
+        break;
         
+    case 'hasil_borda':
+        $html = $laporanModel->generateLaporanHasilAkhirBorda($periodeId);
+        $filename = "Laporan_Hasil_Integrasi_Borda_$periodeStrClean.pdf";
+        $orientation = 'landscape';
+        break;
+
+    case 'penetapan_kuota':
+        $html = $laporanModel->generateLaporanPenetapanKuota($periodeId);
+        $filename = "Laporan_Penetapan_Kuota_$periodeStrClean.pdf";
+        $orientation = 'portrait';
+        break;
+
     case 'berita_acara':
         $html = $laporanModel->generateBeritaAcara($periodeId);
-        $filename = "Berita_Acara_Penetapan_Periode_$periodeId.pdf";
+        $filename = "Berita_Acara_Keputusan_$periodeStrClean.pdf";
         $orientation = 'portrait';
         break;
 
-    // 8 NEW REPORTS
-    case 'calon_ditolak':
-        $html = $laporanModel->generateLaporanCalonDitolak($periodeId);
-        $filename = "Laporan_Calon_Ditolak_Periode_$periodeId.pdf";
-        $orientation = 'portrait';
-        break;
-
-    case 'survei_ulang':
-        $html = $laporanModel->generateLaporanSurveiUlang($periodeId);
-        $filename = "Laporan_Survei_Ulang_Periode_$periodeId.pdf";
-        $orientation = 'portrait';
-        break;
-
-    case 'matriks_awal':
-        $html = $laporanModel->generateLaporanMatriksAwal($periodeId);
-        $filename = "Laporan_Matriks_Awal_Periode_$periodeId.pdf";
-        $orientation = 'landscape';
-        break;
-
-    case 'komparasi':
-        $html = $laporanModel->generateLaporanKomparasi($periodeId);
-        $filename = "Laporan_Komparasi_SAW_VIKOR_Periode_$periodeId.pdf";
-        $orientation = 'portrait';
-        break;
-
-    case 'solusi_kompromi':
-        $html = $laporanModel->generateLaporanSolusiKompromi($periodeId);
-        $filename = "Laporan_Solusi_Kompromi_VIKOR_Periode_$periodeId.pdf";
-        $orientation = 'portrait';
-        break;
-
-    case 'keputusan_manual':
-        $html = $laporanModel->generateLaporanKeputusanManual($periodeId);
-        $filename = "Laporan_Keputusan_Manual_Periode_$periodeId.pdf";
-        $orientation = 'portrait';
-        break;
-
-    case 'statistik_kelayakan':
-        $html = $laporanModel->generateLaporanStatistikKelayakan($periodeId);
-        $filename = "Laporan_Statistik_Kelayakan_Periode_$periodeId.pdf";
-        $orientation = 'portrait';
-        break;
-
-    case 'riwayat_verifikasi':
-        $html = $laporanModel->generateLaporanRiwayatVerifikasi($periodeId);
-        $filename = "Laporan_Riwayat_Verifikasi_Periode_$periodeId.pdf";
-        $orientation = 'landscape';
-        break;
-        
     default:
         die("Jenis laporan tidak valid.");
 }
@@ -107,5 +107,15 @@ switch ($type) {
 $formattedType = ucwords(str_replace('_', ' ', $type));
 $auth->logActivity($_SESSION['user_id'], 'CETAK_LAPORAN', "Mencetak Laporan $formattedType untuk $periodeNama");
 
-// Output PDF or trigger fallback print
+// Clean filename for HTML title fallback
+$titleClean = str_replace('.pdf', '', $filename);
+$titleCleanHtml = str_replace('_', ' ', $titleClean);
+
+if (stripos($html, '<title>') !== false) {
+    $html = preg_replace('/<title>.*?<\/title>/is', '<title>' . htmlspecialchars($titleCleanHtml) . '</title>', $html);
+} else {
+    $html = str_replace('</head>', '<title>' . htmlspecialchars($titleCleanHtml) . '</title></head>', $html);
+}
+
+// Call the stream function which handles DomPDF or fallback to HTML window.print()
 $laporanModel->streamPDF($html, $filename, $orientation);

@@ -16,10 +16,15 @@ $nilaiModel = new NilaiAlternatif();
 
 $selectedPeriodeId = $globalPeriodeId ?? null;
 
+$wilayahFilter = null;
+if ($role === 'petugas' && !empty($_SESSION['wilayah'])) {
+    $wilayahFilter = $_SESSION['wilayah'];
+}
+
 $matriks = null;
 
 if ($selectedPeriodeId) {
-    $matriks = $nilaiModel->getMatriksByPeriode($selectedPeriodeId);
+    $matriks = $nilaiModel->getMatriksByPeriode($selectedPeriodeId, false, $wilayahFilter);
 }
 ?>
 
@@ -34,8 +39,13 @@ if ($selectedPeriodeId) {
 
 <?php if ($matriks): ?>
     <div class="card">
-        <div class="card-header">
+        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
             <h3 class="card-title">Matriks Nilai (Mentah → Skor Baku)</h3>
+            <?php if ($role === 'petugas'): ?>
+                <a href="<?= base_url('pages/laporan/cetak.php?type=calon_penerima_petugas&periode_id=' . $selectedPeriodeId) ?>" target="_blank" class="btn btn-sm" style="background:#166534; color:white;">
+                    <i class="fas fa-print"></i> Cetak Laporan
+                </a>
+            <?php endif; ?>
         </div>
         <div class="card-body">
             <?php if (empty($matriks['data'])): ?>

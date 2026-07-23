@@ -32,40 +32,57 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <title>Login - <?= APP_NAME ?></title>
     <!-- Google Fonts Inter -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body class="login-body">
-    <div class="login-container">
-        <div class="login-card">
-            <div class="login-header">
-                <h2>Sistem Pendukung Keputusan</h2>
-                <p>Penerima Bantuan PKH Dinsos HSS</p>
-            </div>
-            
-            <?php if ($error): ?>
-                <div class="alert alert-danger"><?= $error ?></div>
-            <?php endif; ?>
-            
-            <form action="" method="POST" class="login-form">
-                <div class="form-group">
-                    <label for="username">Username</label>
-                    <input type="text" id="username" name="username" class="form-control" required autofocus>
+    <div class="login-wrapper">
+    <div class="login-left">
+        <div class="login-container">
+            <div class="login-card">
+                <div class="login-header">
+                    <img src="assets/img/logo-hss.png" alt="Logo" style="width: 80px; margin-bottom: 15px;">
+                    <h2 style="color: #003366; font-size: 22px;">Sistem Pendukung Keputusan</h2>
+                    <p>Penerima Bantuan PKH Dinsos HSS</p>
                 </div>
-                <div class="form-group">
-                    <label for="password">Password</label>
-                    <input type="password" id="password" name="password" class="form-control" required>
-                    <div style="margin-top: 10px; display: flex; align-items: center; gap: 8px;">
-                        <input type="checkbox" id="show_password" onclick="togglePassword()">
-                        <label for="show_password" style="font-weight: normal; margin: 0; cursor: pointer;">Tampilkan Password</label>
-                    </div>
-                </div>
-                <button type="submit" class="btn btn-primary btn-block">Login</button>
                 
-                <div style="margin-top: 15px; text-align: center;">
-                    <button type="button" onclick="loginAsAdmin()" class="btn btn-block" style="background-color: #6c757d; color: white; border: none; margin-top: 10px;">Pintasan ke Dashboard (Admin)</button>
-                </div>
-            </form>
+                <?php if ($error): ?>
+                    <div class="alert alert-danger"><?= $error ?></div>
+                <?php endif; ?>
+                
+                <form action="" method="POST" class="login-form">
+                    <div class="form-group">
+                        <label for="username">Username</label>
+                        <input type="text" id="username" name="username" class="form-control" placeholder="Masukkan Username Anda" required autofocus>
+                    </div>
+                    <div class="form-group">
+                        <label for="password">Kata Sandi</label>
+                        <input type="password" id="password" name="password" class="form-control" placeholder="Masukkan Kata Sandi Anda" required>
+                    </div>
+                    <div style="margin-bottom: 20px; display: flex; align-items: center; gap: 8px;">
+                        <input type="checkbox" id="show_password" onclick="togglePassword()">
+                        <label for="show_password" style="font-weight: 500; font-size: 13px; color: #003366; margin: 0; cursor: pointer;">Tampilkan Password</label>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-block" style="background-color: #003366; border-color: #003366; padding: 12px; font-size: 15px; border-radius: 6px;">Masuk</button>
+                    
+                    <div style="margin-top: 25px; text-align: center; font-size: 13px; color: #555;">
+                        <p>Belum Punya Akun ? <span style="color: #003366; font-weight: 600;">Silahkan Hubungi Admin PKH</span></p>
+                    </div>
+                </form>
+            </div>
         </div>
+    </div>
+    <div class="login-right">
+        <div class="login-right-content">
+            <i class="fas fa-chart-line" style="font-size: 120px; color: rgba(255,255,255,0.9); margin-bottom: 30px;"></i>
+            <h2>Masuk dan Evaluasi</h2>
+            <p>Kelayakan Penerima Bantuan</p>
+        </div>
+        <!-- Decorative elements -->
+        <div style="position:absolute; top: 10%; left: 10%; font-size: 24px; color: rgba(255,255,255,0.2);">~</div>
+        <div style="position:absolute; bottom: 20%; right: 15%; font-size: 24px; color: rgba(255,255,255,0.2);">×</div>
+        <div style="position:absolute; top: 30%; right: 10%; width: 40px; height: 60px; border: 2px dashed rgba(255,255,255,0.2); border-radius: 20px;"></div>
+    </div>
     </div>
 
     <script>
@@ -76,12 +93,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 pwd.type = "password";
             }
-        }
-
-        function loginAsAdmin() {
-            document.getElementById('username').value = 'admin';
-            document.getElementById('password').value = 'admin123';
-            document.querySelector('.login-form').submit();
         }
     </script>
 </body>

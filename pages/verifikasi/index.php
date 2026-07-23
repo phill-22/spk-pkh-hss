@@ -197,15 +197,20 @@ if ($selectedPeriodeId) {
                                     
                                     <!-- Detail Data Mentah Grid -->
                                     <?php if(isset($rawValues[$item['alternatif_id']]) && !empty($rawValues[$item['alternatif_id']])): ?>
-                                    <div style="margin-top: 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; background: rgba(255,255,255,0.6); padding: 10px 12px; border-radius: 6px; border: 1px dashed #CBD5E1;">
-                                        <?php foreach($rawValues[$item['alternatif_id']] as $kr): ?>
-                                            <div style="font-size: 11px; line-height: 1.4;">
-                                                <div style="color:#64748B; font-weight: 500; margin-bottom: 2px; text-transform: uppercase; letter-spacing: 0.3px; font-size: 9px;"><?= htmlspecialchars($kr['nama']) ?></div>
-                                                <div style="color:#1E293B; font-weight: 600;">
-                                                    <?= htmlspecialchars($kr['nilai']) ?>
+                                    <div style="margin-top: 15px; border-top: 1px dashed #e2e8f0; padding-top: 10px;">
+                                        <div style="font-size: 11px; font-weight: 600; color: #475569; margin-bottom: 8px;"><i class="fas fa-list-ul" style="margin-right: 5px;"></i> Rincian Kondisi Keluarga:</div>
+                                        <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                                            <?php foreach($rawValues[$item['alternatif_id']] as $kr): ?>
+                                                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 10px; flex: 1 1 180px; min-width: 180px; max-width: 250px;">
+                                                    <div style="color:#64748B; font-weight: 600; margin-bottom: 3px; font-size: 9px; line-height: 1.2; text-transform: uppercase; letter-spacing: 0.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="<?= htmlspecialchars($kr['nama']) ?>">
+                                                        <?= htmlspecialchars($kr['nama']) ?>
+                                                    </div>
+                                                    <div style="color:#0f172a; font-weight: 600; font-size: 12px; line-height: 1.3; word-break: break-word;">
+                                                        <?= htmlspecialchars($kr['nilai']) ?>
+                                                    </div>
                                                 </div>
-                                            </div>
-                                        <?php endforeach; ?>
+                                            <?php endforeach; ?>
+                                        </div>
                                     </div>
                                     <?php endif; ?>
                                 </td>
@@ -255,9 +260,22 @@ if ($selectedPeriodeId) {
                                 
                                 <?php if ($role === 'pimpinan' && !$isArsip): ?>
                                 <td style="text-align:center; vertical-align:middle;">
-                                    <button type="button" class="btn btn-sm btn-outline-secondary" style="background:#fff; border:1px solid #ccc; padding:5px 10px;" onclick="openVerifModal(<?= $item['alternatif_id'] ?>, '<?= htmlspecialchars(addslashes($item['nama_kk'])) ?>', '<?= $item['status'] ?>', '<?= htmlspecialchars(addslashes($item['catatan'] ?? '')) ?>')">
-                                        <i class="fas fa-gavel"></i> Beri Keputusan
-                                    </button>
+                                    <div style="display: inline-flex; align-items: center; gap: 4px; justify-content: center; width: 100%;">
+                                        <?php if (!in_array($item['status'], ['disetujui', 'ditolak', 'survei_ulang'])): ?>
+                                        <button type="button" class="btn btn-sm btn-primary" style="padding: 6px 12px; border-radius: 4px; display: inline-flex; align-items: center; gap: 6px; font-weight: 500; white-space: nowrap;" onclick="openVerifModal(<?= $item['alternatif_id'] ?>, '<?= htmlspecialchars(addslashes($item['nama_kk'])) ?>', '<?= $item['status'] ?>', '<?= htmlspecialchars(addslashes($item['catatan'] ?? '')) ?>')">
+                                            <i class="fas fa-gavel" style="font-size: 11px;"></i> Beri Keputusan
+                                        </button>
+                                        <?php else: ?>
+                                        <form method="POST" style="display:inline-flex;" onsubmit="return confirm('Kembalikan ke status Menunggu?');">
+                                            <input type="hidden" name="alternatif_id" value="<?= $item['alternatif_id'] ?>">
+                                            <input type="hidden" name="status" value="menunggu">
+                                            <input type="hidden" name="catatan" value="">
+                                            <button type="submit" name="set_status" class="btn btn-sm btn-outline-warning" style="background:#fff; border: 1px solid #ffc107; padding: 6px 12px; border-radius: 4px; display: inline-flex; align-items: center; gap: 6px; font-weight: 500;" title="Kembalikan ke Menunggu">
+                                                <i class="fas fa-undo" style="font-size: 11px; color: #ffc107;"></i> Batal Keputusan
+                                            </button>
+                                        </form>
+                                        <?php endif; ?>
+                                    </div>
                                 </td>
                                 <?php endif; ?>
                             </tr>

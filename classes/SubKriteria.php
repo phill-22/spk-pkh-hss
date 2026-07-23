@@ -13,14 +13,21 @@ class SubKriteria {
         return $this->db->query("SELECT * FROM sub_kriteria WHERE kriteria_id = ? ORDER BY nilai ASC", [$kriteriaId])->fetchAll();
     }
 
+    private function parseNumber($val) {
+        if ($val === null || $val === '') return null;
+        $cleanStr = str_replace(['Rp', 'rp', ' ', '.'], '', (string)$val);
+        $cleanStr = str_replace(',', '.', $cleanStr);
+        return is_numeric($cleanStr) ? (float)$cleanStr : null;
+    }
+
     public function getById($id) {
         return $this->db->query("SELECT * FROM sub_kriteria WHERE id = ?", [$id])->fetch();
     }
 
     public function create($data) {
         $sql = "INSERT INTO sub_kriteria (kriteria_id, tipe_aturan, batas_bawah, batas_atas, teks, nilai) VALUES (?, ?, ?, ?, ?, ?)";
-        $bawah = ($data['tipe_aturan'] === 'range' && $data['batas_bawah'] !== '') ? (float)$data['batas_bawah'] : null;
-        $atas = ($data['tipe_aturan'] === 'range' && $data['batas_atas'] !== '') ? (float)$data['batas_atas'] : null;
+        $bawah = ($data['tipe_aturan'] === 'range') ? $this->parseNumber($data['batas_bawah'] ?? '') : null;
+        $atas = ($data['tipe_aturan'] === 'range') ? $this->parseNumber($data['batas_atas'] ?? '') : null;
         $teks = ($data['tipe_aturan'] === 'teks' && !empty($data['teks'])) ? trim($data['teks']) : null;
 
         $this->db->query($sql, [
@@ -40,8 +47,8 @@ class SubKriteria {
 
     public function update($id, $data) {
         $sql = "UPDATE sub_kriteria SET tipe_aturan = ?, batas_bawah = ?, batas_atas = ?, teks = ?, nilai = ? WHERE id = ?";
-        $bawah = ($data['tipe_aturan'] === 'range' && $data['batas_bawah'] !== '') ? (float)$data['batas_bawah'] : null;
-        $atas = ($data['tipe_aturan'] === 'range' && $data['batas_atas'] !== '') ? (float)$data['batas_atas'] : null;
+        $bawah = ($data['tipe_aturan'] === 'range') ? $this->parseNumber($data['batas_bawah'] ?? '') : null;
+        $atas = ($data['tipe_aturan'] === 'range') ? $this->parseNumber($data['batas_atas'] ?? '') : null;
         $teks = ($data['tipe_aturan'] === 'teks' && !empty($data['teks'])) ? trim($data['teks']) : null;
 
         return $this->db->query($sql, [

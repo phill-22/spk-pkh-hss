@@ -26,11 +26,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $nilaiModel = new NilaiAlternatif();
+        $db = Database::getInstance();
         
         foreach ($nilaiData as $alternatifId => $kriteriaValues) {
             if ($action === 'save_selected' && !in_array($alternatifId, $selectedAlts)) {
                 continue; // Skip if not selected
             }
+
+            // SECURITY CHECK: If user is petugas, check if alternatif matches their wilayah
+            if (isset($_SESSION['role']) && $_SESSION['role'] === 'petugas') {
+                $altInfo = $db->query("SELECT wilayah FROM alternatif WHERE id = ?", [$alternatifId])->fetch();
+                if (!$altInfo || $altInfo['wilayah'] !== ($_SESSION['wilayah'] ?? '')) {
+                    continue; // Skip unauthorized alternatif
+                }
+            }
+
             $nilaiModel->saveBulk($alternatifId, $kriteriaValues);
         }
         

@@ -30,11 +30,11 @@ if ($filterBulan) {
 
 $whereClause = count($where) > 0 ? 'WHERE ' . implode(' AND ', $where) : '';
 
-// Get all criteria for dynamic columns
-$kriteriaList = $db->query("SELECT id, kode, nama FROM kriteria ORDER BY ranking ASC")->fetchAll();
+// Get distinct criteria names for dynamic columns (handles multiple periods)
+$kriteriaList = $db->query("SELECT MIN(id) as id, MAX(kode) as kode, nama, tipe_input FROM kriteria GROUP BY nama, tipe_input ORDER BY MIN(ranking) ASC")->fetchAll();
 
 // Main query
-// We join hasil_saw and hasil_vikor to get rankings from both methods.
+// We join hasil_akhir to get Borda rankings.
 $query = "
     SELECT 
         a.id as alternatif_id,
@@ -45,18 +45,16 @@ $query = "
         p.nama as nama_periode,
         p.bulan,
         p.tahun,
-        hs.nilai_preferensi as skor_saw,
-        hs.ranking as ranking_saw,
-        hv.nilai_q as skor_vikor,
-        hv.ranking as ranking_vikor,
-        dm.ranking_manual as rank_final
+        ha.skor_borda,
+        ha.ranking as rank_borda,
+        dm.ranking_manual as rank_final,
+        dm.status_kuota
     FROM alternatif a
     JOIN periode p ON a.periode_id = p.id
-    JOIN hasil_saw hs ON hs.alternatif_id = a.id
-    JOIN hasil_vikor hv ON hv.alternatif_id = a.id
+    LEFT JOIN hasil_akhir ha ON ha.alternatif_id = a.id
     LEFT JOIN data_manual dm ON dm.alternatif_id = a.id AND dm.periode_id = a.periode_id
     $whereClause
-    ORDER BY p.tahun DESC, p.bulan DESC, COALESCE(dm.ranking_manual, 9999) ASC, hs.ranking ASC, a.id DESC
+    ORDER BY p.tahun DESC, p.bulan DESC, COALESCE(ha.ranking, 9999) ASC, a.id DESC
 ";
 
 $alternatifs = $db->query($query, $params)->fetchAll();
@@ -66,9 +64,15 @@ $allAltIds = array_column($alternatifs, 'alternatif_id');
 $rawValues = [];
 if (!empty($allAltIds)) {
     $placeholders = str_repeat('?,', count($allAltIds) - 1) . '?';
-    $nilaiList = $db->query("SELECT alternatif_id, kriteria_id, raw_data FROM nilai_alternatif WHERE alternatif_id IN ($placeholders)", $allAltIds)->fetchAll();
+    $nilaiList = $db->query("
+        SELECT na.alternatif_id, k.nama as kriteria_nama, na.raw_data 
+        FROM nilai_alternatif na 
+        JOIN kriteria k ON na.kriteria_id = k.id 
+        WHERE na.alternatif_id IN ($placeholders)
+    ", $allAltIds)->fetchAll();
+    
     foreach ($nilaiList as $n) {
-        $rawValues[$n['alternatif_id']][$n['kriteria_id']] = $n['raw_data'];
+        $rawValues[$n['alternatif_id']][$n['kriteria_nama']] = $n['raw_data'];
     }
 }
 
@@ -84,39 +88,37 @@ $bulanList = [
 <div class="page-header">
     <div>
         <h2 class="page-title"><i class="fas fa-trophy"></i> Rangking Keseluruhan Calon</h2>
-        <p class="page-subtitle">Daftar peringkat calon penerima dengan nilai mentah kriteria</p>
+        <p class="page-subtitle">Daftar peringkat rekomendasi sistem (Borda) calon penerima beserta nilai kondisi</p>
     </div>
 </div>
 
 <div class="card mb-4">
     <div class="card-body">
-        <form method="GET" action="" class="row g-3 align-items-end">
-            <div class="col-md-4">
-                <div class="form-group mb-0">
-                    <label class="form-label">Tahun</label>
-                    <select name="tahun" class="form-control">
-                        <option value="">-- Semua Tahun --</option>
-                        <?php foreach ($tahunList as $t): ?>
-                            <option value="<?= $t['tahun'] ?>" <?= $filterTahun == $t['tahun'] ? 'selected' : '' ?>><?= $t['tahun'] ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
+        <form method="GET" action="" style="display: flex; gap: 15px; align-items: flex-end; flex-wrap: wrap;">
+            <div style="flex: 1; min-width: 200px;">
+                <label class="form-label" style="font-weight: 600; margin-bottom: 8px; display: block;">Tahun</label>
+                <select name="tahun" class="form-control" style="padding: 8px 12px;">
+                    <option value="">-- Semua Tahun --</option>
+                    <?php foreach ($tahunList as $t): ?>
+                        <option value="<?= $t['tahun'] ?>" <?= $filterTahun == $t['tahun'] ? 'selected' : '' ?>><?= $t['tahun'] ?></option>
+                    <?php endforeach; ?>
+                </select>
             </div>
-            <div class="col-md-4">
-                <div class="form-group mb-0">
-                    <label class="form-label">Bulan</label>
-                    <select name="bulan" class="form-control">
-                        <option value="">-- Semua Bulan --</option>
-                        <?php foreach ($bulanList as $k => $v): ?>
-                            <option value="<?= $k ?>" <?= $filterBulan == $k ? 'selected' : '' ?>><?= $v ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
+            
+            <div style="flex: 1; min-width: 200px;">
+                <label class="form-label" style="font-weight: 600; margin-bottom: 8px; display: block;">Bulan</label>
+                <select name="bulan" class="form-control" style="padding: 8px 12px;">
+                    <option value="">-- Semua Bulan --</option>
+                    <?php foreach ($bulanList as $k => $v): ?>
+                        <option value="<?= $k ?>" <?= $filterBulan == $k ? 'selected' : '' ?>><?= $v ?></option>
+                    <?php endforeach; ?>
+                </select>
             </div>
-            <div class="col-md-4">
-                <div class="d-flex gap-2">
-                    <button type="submit" class="btn btn-primary flex-grow-1"><i class="fas fa-filter"></i> Filter</button>
-                    <a href="rangking_keseluruhan.php" class="btn btn-outline-secondary"><i class="fas fa-sync"></i> Reset</a>
+            
+            <div style="flex: 1; min-width: 200px;">
+                <div style="display: flex; gap: 10px;">
+                    <button type="submit" class="btn btn-primary" style="flex: 1; padding: 8px 12px;"><i class="fas fa-filter"></i> Filter</button>
+                    <a href="rangking_keseluruhan.php" class="btn btn-outline-secondary" style="flex: 1; padding: 8px 12px; background: #fff; border: 1px solid #ccc; text-align: center; color: #333; text-decoration: none;"><i class="fas fa-sync"></i> Reset</a>
                 </div>
             </div>
         </form>
@@ -125,60 +127,68 @@ $bulanList = [
 
 <div class="card">
     <div class="card-body p-0">
-        <div class="table-responsive">
-            <table class="table table-hover table-striped mb-0 datatable">
+        <div class="table-responsive" style="padding: 0;">
+            <table class="table table-hover table-striped mb-0 datatable" style="font-size: 13px; white-space: nowrap;">
                 <thead style="background: #f8fafc;">
                     <tr>
-                        <th>Periode</th>
-                        <th class="text-center" style="background: #FFFBEB; border-bottom: 2px solid #F59E0B;">Rank Manual</th>
-                        <th class="text-center">Rank SAW</th>
-                        <th class="text-center">Rank VIKOR</th>
-                        <th>NIK</th>
-                        <th>Nama KK</th>
-                        <th>Alamat</th>
-                        <th>No HP</th>
+                        <th style="padding: 12px 15px; border-bottom: 2px solid #e2e8f0;">Periode</th>
+                        <th class="text-center" style="background: #EEF2FF; border-bottom: 2px solid #6366F1; padding: 12px 15px; color: #4338CA;">Rank Sistem (Borda)</th>
+                        <th class="text-center" style="background: #FFFBEB; border-bottom: 2px solid #F59E0B; padding: 12px 15px; color: #b45309;">Masuk Kuota?</th>
+                        <th style="padding: 12px 15px; border-bottom: 2px solid #e2e8f0;">NIK</th>
+                        <th style="padding: 12px 15px; border-bottom: 2px solid #e2e8f0;">Nama KK</th>
+                        <th style="padding: 12px 15px; border-bottom: 2px solid #e2e8f0;">Alamat</th>
                         <?php foreach ($kriteriaList as $k): ?>
-                            <th class="text-center" title="<?= htmlspecialchars($k['nama']) ?>"><?= $k['kode'] ?></th>
+                            <th class="text-center" title="<?= htmlspecialchars($k['kode']) ?>" style="padding: 12px 15px; border-bottom: 2px solid #e2e8f0; border-left: 1px solid #f1f5f9;"><?= htmlspecialchars($k['nama']) ?></th>
                         <?php endforeach; ?>
                     </tr>
                 </thead>
                 <tbody>
                     <?php if (empty($alternatifs)): ?>
                         <tr>
-                            <td colspan="<?= 8 + count($kriteriaList) ?>" class="text-center py-5 text-muted">
+                            <td colspan="<?= 6 + count($kriteriaList) ?>" class="text-center py-5 text-muted">
                                 <i class="fas fa-inbox fa-3x mb-3 opacity-25"></i>
                                 <p class="mb-0">Tidak ada data yang sesuai dengan filter.</p>
                             </td>
                         </tr>
                     <?php else: ?>
-                        <?php 
-                        foreach ($alternatifs as $alt): 
-                        ?>
+                        <?php foreach ($alternatifs as $alt): ?>
                             <tr>
-                                <td><?= htmlspecialchars($alt['nama_periode']) ?></td>
-                                <td class="text-center" style="background: #FFFBEB;">
-                                    <span class="badge" style="background: #F59E0B; font-size: 14px;">#<?= $alt['rank_final'] ?: '-' ?></span>
+                                <td style="padding: 10px 15px; vertical-align: middle;"><?= htmlspecialchars($alt['nama_periode']) ?></td>
+                                <td class="text-center" style="padding: 10px 15px; vertical-align: middle;">
+                                    <?php if ($alt['rank_borda']): ?>
+                                        <span class="badge bg-primary" style="font-size: 13px; padding: 5px 8px;">#<?= $alt['rank_borda'] ?></span>
+                                    <?php else: ?>
+                                        <span class="text-muted">-</span>
+                                    <?php endif; ?>
                                 </td>
-                                <td class="text-center">
-                                    <span class="badge bg-primary">#<?= $alt['ranking_saw'] ?></span>
+                                <td class="text-center" style="background: #FFFBEB; padding: 10px 15px; vertical-align: middle;">
+                                    <?php if ($alt['status_kuota'] == 1): ?>
+                                        <span class="badge" style="background: #F59E0B; font-size: 12px; padding: 5px 8px;"><i class="fas fa-check"></i> Ya</span>
+                                    <?php else: ?>
+                                        <span class="text-muted">-</span>
+                                    <?php endif; ?>
                                 </td>
-                                <td class="text-center">
-                                    <span class="badge bg-info">#<?= $alt['ranking_vikor'] ?></span>
-                                </td>
-                                <td><?= htmlspecialchars($alt['nik']) ?></td>
-                                <td><?= htmlspecialchars($alt['nama_kk']) ?></td>
-                                <td><?= htmlspecialchars($alt['alamat']) ?></td>
-                                <td><?= htmlspecialchars($alt['no_hp']) ?></td>
+                                <td style="padding: 10px 15px; vertical-align: middle; font-family: monospace;"><?= htmlspecialchars($alt['nik']) ?></td>
+                                <td style="padding: 10px 15px; vertical-align: middle; font-weight: 600;"><?= htmlspecialchars($alt['nama_kk']) ?></td>
+                                <td style="padding: 10px 15px; vertical-align: middle; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="<?= htmlspecialchars($alt['alamat']) ?>"><?= htmlspecialchars($alt['alamat']) ?></td>
                                 <?php foreach ($kriteriaList as $k): ?>
                                     <?php 
-                                        $val = $rawValues[$alt['alternatif_id']][$k['id']] ?? '-'; 
+                                        $val = $rawValues[$alt['alternatif_id']][$k['nama']] ?? null; 
+                                        $displayVal = '-';
+                                        if ($val !== null && $val !== '') {
+                                            if ($k['tipe_input'] === 'rupiah' && is_numeric($val)) {
+                                                $displayVal = 'Rp ' . number_format((float)$val, 0, ',', '.');
+                                            } elseif ($k['tipe_input'] === 'angka' && is_numeric($val)) {
+                                                $displayVal = number_format((float)$val, 0, ',', '.');
+                                            } else {
+                                                $displayVal = $val;
+                                            }
+                                        }
                                     ?>
-                                    <td class="text-center"><?= htmlspecialchars($val) ?></td>
+                                    <td class="text-center" style="padding: 10px 15px; vertical-align: middle; border-left: 1px solid #f8fafc; color: #475569;"><?= htmlspecialchars($displayVal) ?></td>
                                 <?php endforeach; ?>
                             </tr>
-                        <?php 
-                        endforeach; 
-                        ?>
+                        <?php endforeach; ?>
                     <?php endif; ?>
                 </tbody>
             </table>

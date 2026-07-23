@@ -36,8 +36,8 @@ $isReadOnly = ($role === 'pimpinan' || $isArsip);
 </div>
 
 <div class="row">
-    <div class="col-md-6">
-        <div class="card">
+    <div class="col-md-12">
+        <div class="card mb-4">
             <div class="card-header">
                 <h3 class="card-title">Biodata Kepala Keluarga</h3>
             </div>
@@ -58,6 +58,22 @@ $isReadOnly = ($role === 'pimpinan' || $isArsip);
                         <td><strong><?= htmlspecialchars($data['nama_kk']) ?></strong></td>
                     </tr>
                     <tr>
+                        <th style="background: none;">Wilayah (Kecamatan)</th>
+                        <td>
+                            <span class="badge" style="background-color: #e2e8f0; color: #475569; font-weight: 500;">
+                                <i class="fas fa-map-marker-alt"></i> <?= htmlspecialchars($data['wilayah'] ?: 'Belum Diatur') ?>
+                            </span>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th style="background: none;">Desa / Kelurahan</th>
+                        <td>
+                            <span class="badge" style="background-color: #e2e8f0; color: #475569; font-weight: 500;">
+                                <i class="fas fa-map-pin"></i> <?= htmlspecialchars($data['desa'] ?? 'Belum Diatur') ?>
+                            </span>
+                        </td>
+                    </tr>
+                    <tr>
                         <th style="background: none;">No. Handphone / Telp</th>
                         <td><?= htmlspecialchars($data['no_hp'] ?: '-') ?></td>
                     </tr>
@@ -73,9 +89,11 @@ $isReadOnly = ($role === 'pimpinan' || $isArsip);
             </div>
         </div>
     </div>
-    
-    <div class="col-md-6">
-        <div class="card">
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="card mb-4">
             <div class="card-header">
                 <h3 class="card-title">Nilai Mentah (Asli)</h3>
             </div>
@@ -125,7 +143,7 @@ $isReadOnly = ($role === 'pimpinan' || $isArsip);
 <?php if ($role !== 'petugas'): ?>
 <div class="row">
     <div class="col-md-12">
-        <div class="card">
+        <div class="card mb-4">
             <div class="card-header">
                 <h3 class="card-title">Matriks Nilai Kriteria (Hasil Konversi)</h3>
             </div>

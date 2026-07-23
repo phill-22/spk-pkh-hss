@@ -19,6 +19,7 @@ class Auth {
             $_SESSION['username'] = $user['username'];
             $_SESSION['role'] = $user['role'];
             $_SESSION['nama_lengkap'] = $user['nama_lengkap'];
+            $_SESSION['wilayah'] = $user['wilayah'] ?? null;
             
             $this->logActivity($user['id'], 'LOGIN', 'User berhasil login');
             return true;

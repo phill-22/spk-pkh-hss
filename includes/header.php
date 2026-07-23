@@ -37,6 +37,60 @@ if ($globalPeriodeId === 'all') {
         }
     }
 }
+
+// Notification Logic
+$notificationHtml = '';
+if ($globalPeriodeId && $globalPeriodeId !== 'all') {
+    require_once __DIR__ . '/../classes/Database.php';
+    $db = Database::getInstance();
+    
+    if ($role === 'petugas') {
+        $wilayah = $_SESSION['wilayah'] ?? '';
+        if ($wilayah) {
+            $countSurvei = $db->query(
+                "SELECT COUNT(a.id) as total 
+                 FROM alternatif a 
+                 JOIN verifikasi v ON a.id = v.alternatif_id AND v.periode_id = a.periode_id
+                 WHERE a.periode_id = ? AND a.wilayah = ? AND v.status = 'survei_ulang' AND (v.is_updated IS NULL OR v.is_updated = 0)",
+                [$globalPeriodeId, $wilayah]
+            )->fetch()['total'];
+            
+            if ($countSurvei > 0) {
+                $notificationHtml = "
+                    <div style='background: #fffbeb; border-left: 4px solid #f59e0b; padding: 12px 18px; margin-bottom: 20px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); display: flex; align-items: center; justify-content: space-between; gap: 15px;'>
+                        <div style='color: #b45309; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 8px;'>
+                            <i class='fas fa-exclamation-triangle' style='font-size: 14px;'></i>
+                            <span>Ada <strong>{$countSurvei}</strong> calon penerima di wilayah tugas Anda yang perlu di-<strong>Survei Ulang</strong>.</span>
+                        </div>
+                        <a href='" . base_url('pages/alternatif/survei_ulang.php') . "' class='btn btn-xs btn-warning' style='font-size: 11px; padding: 5px 12px; color: #fff; background: #f59e0b; border: none; border-radius: 4px; text-decoration: none; font-weight: 600; white-space: nowrap;'>Buka Daftar</a>
+                    </div>
+                ";
+            }
+        }
+    } elseif (in_array($role, ['pimpinan', 'admin'])) {
+        $countUpdated = $db->query(
+            "SELECT COUNT(a.id) as total 
+             FROM alternatif a 
+             JOIN verifikasi v ON a.id = v.alternatif_id AND v.periode_id = a.periode_id
+             WHERE a.periode_id = ? AND v.status = 'survei_ulang' AND v.is_updated = 1",
+            [$globalPeriodeId]
+        )->fetch()['total'];
+        
+        if ($countUpdated > 0) {
+            $url = ($role === 'pimpinan') ? base_url('pages/verifikasi/index.php') : base_url('pages/nilai/hasil.php');
+            $text = ($role === 'pimpinan') ? "Verifikasi Sekarang" : "Lihat Hasil";
+            $notificationHtml = "
+                <div style='background: #ecfdf5; border-left: 4px solid #10b981; padding: 12px 18px; margin-bottom: 20px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); display: flex; align-items: center; justify-content: space-between; gap: 15px;'>
+                    <div style='color: #065f46; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 8px;'>
+                        <i class='fas fa-info-circle' style='font-size: 14px;'></i>
+                        <span>Ada <strong>{$countUpdated}</strong> calon penerima survei ulang yang datanya telah diperbarui oleh petugas dan siap diproses ulang.</span>
+                    </div>
+                    <a href='{$url}' class='btn btn-xs btn-success' style='font-size: 11px; padding: 5px 12px; color: #fff; background: #10b981; border: none; border-radius: 4px; text-decoration: none; font-weight: 600; white-space: nowrap;'>{$text}</a>
+                </div>
+            ";
+        }
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -81,7 +135,9 @@ if ($globalPeriodeId === 'all') {
                     <div class="user-info">
                         <i class="fas fa-user-circle"></i> <?= htmlspecialchars($nama) ?> (<?= ucfirst($role) ?>)
                     </div>
+                    <a href="<?= base_url('pages/users/profil.php') ?>" class="btn btn-sm btn-info" style="color: white; background-color: #3b82f6; border: none;"><i class="fas fa-user-edit"></i> Profil</a>
                     <a href="<?= base_url('logout.php') ?>" class="btn btn-sm btn-danger"><i class="fas fa-sign-out-alt"></i> Logout</a>
                 </div>
             </header>
             <div class="content-wrapper">
+                <?= $notificationHtml ?>

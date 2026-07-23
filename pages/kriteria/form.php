@@ -18,6 +18,7 @@ $data = [
     'kode' => '',
     'nama' => '',
     'tipe' => '',
+    'bobot' => '',
     'tipe_input' => 'angka',
     'keterangan' => ''
 ];
@@ -37,13 +38,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'kode' => trim($_POST['kode'] ?? ''),
         'nama' => trim($_POST['nama'] ?? ''),
         'tipe' => $_POST['tipe'] ?? '',
+        'bobot' => isset($_POST['bobot_persen']) ? ((float)$_POST['bobot_persen'] / 100) : 0,
         'tipe_input' => $_POST['tipe_input'] ?? 'angka',
         'keterangan' => trim($_POST['keterangan'] ?? '')
     ];
 
     // Validation
-    if (empty($inputData['kode']) || empty($inputData['nama']) || empty($inputData['tipe'])) {
-        $error = 'Kode, Nama, dan Tipe wajib diisi.';
+    if (empty($inputData['kode']) || empty($inputData['nama']) || empty($inputData['tipe']) || empty($inputData['bobot'])) {
+        $error = 'Kode, Nama, Tipe, dan Bobot wajib diisi.';
     } elseif ($kriteriaModel->isKodeExists($globalPeriodeId, $inputData['kode'], $isEdit ? $_GET['id'] : null)) {
         $error = 'Kode kriteria sudah digunakan pada periode ini!';
     } else {
@@ -71,7 +73,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </div>
 </div>
 
-<div class="card" style="max-width: 650px;">
+<div class="card">
     <div class="card-header">
         <h3 class="card-title"><?= $isEdit ? 'Edit' : 'Form Tambah' ?> Kriteria</h3>
         <a href="index.php" class="btn btn-sm btn-primary"><i class="fas fa-arrow-left"></i> Kembali</a>
@@ -109,6 +111,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     </select>
                 </div>
                 <div class="form-group" style="flex: 1;">
+                    <label for="bobot_persen">Bobot Kriteria (%) <span class="required">*</span></label>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <input type="number" step="0.01" min="0" max="100" id="bobot_persen" name="bobot_persen" class="form-control" required 
+                               placeholder="Contoh: 25"
+                               value="<?= isset($data['bobot']) && $data['bobot'] !== '' ? htmlspecialchars((float)$data['bobot'] * 100) : '' ?>" style="flex: 1;">
+                        <span style="font-weight: bold; font-size: 16px; color: #475569;">%</span>
+                    </div>
+                    <small class="form-hint">Masukkan nilai persen (contoh: 25 untuk 25%)</small>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group" style="flex: 1;">
                     <label for="tipe_input">Tipe Input Petugas</label>
                     <select id="tipe_input" name="tipe_input" class="form-control">
                         <option value="angka" <?= $data['tipe_input'] === 'angka' ? 'selected' : '' ?>>🔢 Angka / Numerik</option>
@@ -122,15 +137,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <div class="form-group">
                 <label for="keterangan">Keterangan</label>
                 <textarea id="keterangan" name="keterangan" class="form-control" rows="3"
-                          placeholder="Deskripsi atau catatan tentang kriteria ini..."><?= htmlspecialchars($data['keterangan']) ?></textarea>
+                          placeholder="Deskripsi atau catatan tentang kriteria ini..."><?= htmlspecialchars((string)($data['keterangan'] ?? '')) ?></textarea>
             </div>
 
-            <?php if (!$isEdit): ?>
-            <div class="alert alert-info-custom">
-                <i class="fas fa-info-circle"></i>
-                <span>Kriteria baru akan otomatis mendapat ranking terakhir. Anda bisa mengatur ulang urutan ranking di halaman <strong>"Atur Ranking ROC"</strong>.</span>
-            </div>
-            <?php endif; ?>
+
 
             <div class="form-actions">
                 <button type="submit" class="btn btn-success"><i class="fas fa-save"></i> <?= $isEdit ? 'Simpan Perubahan' : 'Simpan Kriteria' ?></button>

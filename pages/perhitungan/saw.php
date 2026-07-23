@@ -61,8 +61,17 @@ $isReadOnly = ($role === 'pimpinan' || $isArsip);
 
 <!-- Periode dipilih dari header global -->
 
-
-<?php if ($selectedPeriodeId && !$isDataLengkap): ?>
+<?php if ($globalPeriodeId === 'all'): ?>
+    <div class="card" style="border-top: 4px solid var(--warning);">
+        <div class="card-body" style="text-align: center; padding: 40px 20px;">
+            <i class="fas fa-exclamation-triangle" style="font-size: 48px; color: var(--warning); margin-bottom: 20px;"></i>
+            <h3>Mode Semua Periode Aktif</h3>
+            <p style="color: var(--text-secondary); max-width: 600px; margin: 0 auto;">
+                Untuk melakukan perhitungan SAW, silakan pilih <strong>satu periode spesifik</strong> melalui menu di pojok kanan atas layar.
+            </p>
+        </div>
+    </div>
+<?php elseif ($selectedPeriodeId && !$isDataLengkap): ?>
     <div class="alert alert-danger">
         <i class="fas fa-exclamation-triangle"></i> 
         <strong>Peringatan!</strong> Data matriks nilai belum ada yang lengkap dinilai untuk periode ini. 
@@ -184,6 +193,26 @@ $isReadOnly = ($role === 'pimpinan' || $isArsip);
                     </div>
                 </div>
             </div>
+
+            <!-- 4. Kesimpulan Akhir -->
+            <?php if (!empty($result['hasil'])): 
+                $terbaik = $result['hasil'][0];
+            ?>
+            <div class="card mb-4" style="border-top: 4px solid #10B981;">
+                <div class="card-header"><h3 class="card-title">Kesimpulan Akhir</h3></div>
+                <div class="card-body">
+                    <p style="font-size: 15px; line-height: 1.6;">
+                        Berdasarkan perhitungan menggunakan metode <strong>SAW (Simple Additive Weighting)</strong>, alternatif dengan nilai preferensi tertinggi adalah 
+                        <strong style="color: #047857; font-size: 18px;"><?= htmlspecialchars($terbaik['alternatif']['nama_kk']) ?></strong> 
+                        (NIK: <?= htmlspecialchars($terbaik['alternatif']['nik']) ?>) 
+                        dengan perolehan skor akhir <strong><?= round($terbaik['preferensi'], 5) ?></strong>.
+                    </p>
+                    <p style="font-size: 15px; margin-bottom: 0;">
+                        Alternatif ini menduduki <strong>Peringkat 1</strong> dan direkomendasikan sebagai prioritas utama penerima bantuan PKH berdasarkan perhitungan kriteria yang ada.
+                    </p>
+                </div>
+            </div>
+            <?php endif; ?>
 
         </div>
     </div>

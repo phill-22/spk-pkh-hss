@@ -11,8 +11,9 @@ if ($isArsip) {
 require_once __DIR__ . '/../../classes/Verifikasi.php';
 $verifikasiModel = new Verifikasi();
 
-// Get list of alternatif that need survei ulang for current periode
-$listSurveiUlang = $verifikasiModel->getListForVerification($globalPeriodeId, 'survei_ulang');
+// Get list of alternatif that need survei ulang for current periode filtered by petugas wilayah
+$wilayah = $_SESSION['wilayah'] ?? '';
+$listSurveiUlang = $verifikasiModel->getListForVerification($globalPeriodeId, 'survei_ulang', $wilayah);
 
 ?>
 

@@ -6,16 +6,40 @@ $auth->checkAccess(['admin', 'petugas', 'pimpinan']);
 require_once __DIR__ . '/../../classes/Periode.php';
 $periodeModel = new Periode();
 
-$activePeriodes = $periodeModel->getAll(); // Show all periodes for reports (including arsip/selesai)
-$selectedPeriodeId = $globalPeriodeId ?? null;
+$activePeriodes = $periodeModel->getAll(); 
+$selectedTahun = $_GET['tahun'] ?? null;
+$selectedPeriodeId = $_GET['periode_id'] ?? $globalPeriodeId ?? null;
+
+$tahunList = array_unique(array_column($activePeriodes, 'tahun'));
+rsort($tahunList);
+
+if ($selectedTahun) {
+    $filteredPeriodes = array_filter($activePeriodes, function($p) use ($selectedTahun) {
+        return $p['tahun'] == $selectedTahun;
+    });
+} else {
+    $filteredPeriodes = $activePeriodes;
+}
+
+// Find selected periode name
+$periodeName = "Semua Periode";
+if ($selectedPeriodeId) {
+    foreach ($activePeriodes as $p) {
+        if ($p['id'] == $selectedPeriodeId) {
+            $periodeName = htmlspecialchars($p['nama'] . ' - ' . $p['tahun']);
+            break;
+        }
+    }
+}
 ?>
 
 <div class="page-header">
     <div>
-        <h2 class="page-title"><i class="fas fa-file-pdf"></i> Cetak Laporan & Berita Acara</h2>
-        <p class="page-subtitle">Unduh 12 jenis dokumen resmi hasil SPK dalam format PDF</p>
+        <h2 class="page-title"><i class="fas fa-file-pdf"></i> Cetak Laporan SPK</h2>
+        <p class="page-subtitle">Pilih tahun dan periode untuk mencetak laporan (Mendukung Export PDF Auto-Naming).</p>
     </div>
 </div>
+
 <style>
 .report-grid {
     display: grid;
@@ -62,131 +86,207 @@ $selectedPeriodeId = $globalPeriodeId ?? null;
     font-size: 16px;
     font-weight: 600;
 }
+.filter-card {
+    background: white;
+    border-radius: 8px;
+    padding: 20px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    margin-bottom: 30px;
+    border-left: 4px solid var(--primary);
+}
 </style>
 
+<div class="filter-card">
+    <form method="GET" action="" id="filterForm" style="display: flex; gap: 15px; align-items: flex-end; flex-wrap: wrap;">
+        <div class="form-group" style="margin-bottom: 0;">
+            <label for="tahun" style="font-weight: 500; margin-bottom: 5px; display: block;">Pilih Tahun</label>
+            <select name="tahun" id="tahun" class="form-control" onchange="document.getElementById('filterForm').submit()" style="min-width: 150px;">
+                <option value="">-- Semua Tahun --</option>
+                <?php foreach ($tahunList as $thn): ?>
+                    <option value="<?= $thn ?>" <?= ($selectedTahun == $thn) ? 'selected' : '' ?>><?= $thn ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div class="form-group" style="margin-bottom: 0;">
+            <label for="periode_id" style="font-weight: 500; margin-bottom: 5px; display: block;">Pilih Periode</label>
+            <select name="periode_id" id="periode_id" class="form-control" style="min-width: 250px;">
+                <option value="">-- Pilih Periode --</option>
+                <?php foreach ($filteredPeriodes as $p): ?>
+                    <option value="<?= $p['id'] ?>" <?= ($selectedPeriodeId == $p['id']) ? 'selected' : '' ?>>
+                        <?= htmlspecialchars($p['nama'] . ' - ' . $p['tahun']) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div class="form-group" style="margin-bottom: 0;">
+            <button type="submit" class="btn btn-primary"><i class="fas fa-search"></i> Tampilkan Laporan</button>
+        </div>
+    </form>
+</div>
 
 <?php if ($selectedPeriodeId): ?>
-    
-    <div class="alert alert-info-custom mb-4" style="padding: 15px; border-radius: 8px;">
-        <i class="fas fa-info-circle"></i> <strong>Informasi:</strong> 
-        Semua laporan berikut bersumber dari data transaksi/hasil sistem (bukan data master). Laporan akan dicetak menggunakan template resmi Pemerintah Kabupaten Hulu Sungai Selatan (Dinas Sosial).
-    </div>
+    <?php if ($role === 'petugas'): ?>
+        <div class="alert alert-info-custom mb-4" style="padding: 15px; border-radius: 8px;">
+            <i class="fas fa-info-circle"></i> <strong>Informasi:</strong> 
+            Berikut adalah laporan data calon penerima di wilayah penugasan Anda pada periode <strong><?= $periodeName ?></strong>.
+        </div>
 
-    <!-- Kategori: Laporan Utama & Eksekutif -->
-    <h4 class="section-title">
-        <i class="fas fa-star"></i> Laporan Eksekutif & Pengesahan
+        <h4 class="section-title">
+            <i class="fas fa-clipboard-list"></i> Laporan Tugas Lapangan
+        </h4>
+        <div class="report-grid">
+            <div class="card report-card">
+                <div class="card-header" style="background:#F3F4F6; border-bottom:1px solid #E5E7EB;">
+                    <h3 class="card-title" style="color:#374151; font-size:14px; margin:0;">Data Calon Penerima Bantuan (Wilayah Anda)</h3>
+                </div>
+                <div class="card-body">
+                    <p class="report-desc">Daftar warga yang mendaftar sebagai calon penerima khusus di wilayah penugasan Anda. Laporan ini dilengkapi dengan 2 tanda tangan.</p>
+                    <a href="cetak.php?type=calon_penerima_petugas&periode_id=<?= $selectedPeriodeId ?>" target="_blank" class="btn btn-secondary btn-sm btn-block"><i class="fas fa-print"></i> Cetak PDF</a>
+                </div>
+            </div>
+        </div>
+    <?php else: ?>
+        <div class="alert alert-info-custom mb-4" style="padding: 15px; border-radius: 8px;">
+            <i class="fas fa-info-circle"></i> <strong>Informasi:</strong> 
+            Daftar 11 laporan di bawah bersumber dari proses seleksi pada periode <strong><?= $periodeName ?></strong>.
+        </div>
+
+        <!-- Kategori 1: Data Dasar -->
+        <h4 class="section-title">
+        <i class="fas fa-database"></i> 1. Laporan Data Dasar
     </h4>
     <div class="report-grid">
-        <!-- Berita Acara -->
         <div class="card report-card">
-            <div class="card-header" style="background:#EFF6FF; border-bottom:1px solid #BFDBFE;">
-                <h3 class="card-title" style="color:#1E40AF; font-size:14px; margin:0;"><i class="fas fa-file-signature"></i> Berita Acara Penetapan</h3>
+            <div class="card-header" style="background:#F3F4F6; border-bottom:1px solid #E5E7EB;">
+                <h3 class="card-title" style="color:#374151; font-size:14px; margin:0;">1. Data Calon Penerima Bantuan</h3>
             </div>
             <div class="card-body">
-                <p class="report-desc">Dokumen pengesahan final daftar nama penerima bantuan yang telah <strong>DISETUJUI</strong> oleh Pimpinan.</p>
-                <a href="cetak.php?type=berita_acara&periode_id=<?= $selectedPeriodeId ?>" target="_blank" class="btn btn-primary btn-sm btn-block">Cetak PDF</a>
+                <p class="report-desc">Daftar keluarga yang mendaftar sebagai calon penerima (berisi Identitas & Alamat Lengkap).</p>
+                <a href="cetak.php?type=calon_penerima&periode_id=<?= $selectedPeriodeId ?>" target="_blank" class="btn btn-secondary btn-sm btn-block"><i class="fas fa-print"></i> Cetak PDF</a>
             </div>
         </div>
-
-
-        <!-- Riwayat Verifikasi -->
-        <div class="card report-card">
-            <div class="card-header" style="background:#E0E7FF; border-bottom:1px solid #C7D2FE;">
-                <h3 class="card-title" style="color:#3730A3; font-size:14px; margin:0;"><i class="fas fa-history"></i> Riwayat Verifikasi Pimpinan</h3>
-            </div>
-            <div class="card-body">
-                <p class="report-desc">Log/audit trail berisi waktu, status keputusan, nama verifikator, serta catatan/alasan penolakan.</p>
-                <a href="cetak.php?type=riwayat_verifikasi&periode_id=<?= $selectedPeriodeId ?>" target="_blank" class="btn btn-sm btn-block" style="background:#4338CA; color:white;">Cetak PDF</a>
-            </div>
-        </div>
-    </div>
-
-    <!-- Kategori: Laporan Operasional -->
-    <h4 class="section-title">
-        <i class="fas fa-tasks"></i> Laporan Operasional & Lapangan
-    </h4>
-    <div class="report-grid">
-        <!-- Calon Ditolak -->
-        <div class="card report-card">
-            <div class="card-header" style="background:#FEF2F2; border-bottom:1px solid #FECACA;">
-                <h3 class="card-title" style="color:#991B1B; font-size:14px; margin:0;"><i class="fas fa-user-times"></i> Daftar Calon Ditolak</h3>
-            </div>
-            <div class="card-body">
-                <p class="report-desc">Memuat data keluarga yang secara definitif dinyatakan <strong>TIDAK LAYAK</strong> menerima bantuan beserta catatannya.</p>
-                <a href="cetak.php?type=calon_ditolak&periode_id=<?= $selectedPeriodeId ?>" target="_blank" class="btn btn-sm btn-block btn-danger">Cetak PDF</a>
-            </div>
-        </div>
-
-        <!-- Survei Ulang -->
-        <div class="card report-card">
-            <div class="card-header" style="background:#FFF7ED; border-bottom:1px solid #FFEDD5;">
-                <h3 class="card-title" style="color:#9A3412; font-size:14px; margin:0;"><i class="fas fa-map-marked-alt"></i> Daftar Permintaan Survei Ulang</h3>
-            </div>
-            <div class="card-body">
-                <p class="report-desc">Data keluarga yang rekomendasinya meragukan dan memerlukan tinjauan / cross-check lapangan kembali.</p>
-                <a href="cetak.php?type=survei_ulang&periode_id=<?= $selectedPeriodeId ?>" target="_blank" class="btn btn-sm btn-block" style="background:#C2410C; color:white;">Cetak PDF</a>
-            </div>
-        </div>
-    </div>
-
-    <!-- Kategori: Laporan Analisis Sistem (SAW & VIKOR) -->
-    <h4 class="section-title">
-        <i class="fas fa-calculator"></i> Laporan Analisis SPK (SAW & VIKOR)
-    </h4>
-    <div class="report-grid">
-        <!-- Matriks Awal -->
-        <div class="card report-card">
-            <div class="card-header" style="background:#F1F5F9; border-bottom:1px solid #E2E8F0;">
-                <h3 class="card-title" style="color:#334155; font-size:14px; margin:0;"><i class="fas fa-table"></i> Matriks Keputusan</h3>
-            </div>
-            <div class="card-body">
-                <p class="report-desc">Nilai mentah seluruh alternatif pada tiap kriteria sebelum dinormalisasi.</p>
-                <a href="cetak.php?type=matriks_awal&periode_id=<?= $selectedPeriodeId ?>" target="_blank" class="btn btn-sm btn-block" style="background:#64748B; color:white;">Cetak PDF</a>
-            </div>
-        </div>
-
-        <!-- Ranking SAW -->
         <div class="card report-card">
             <div class="card-header" style="background:#F0FDF4; border-bottom:1px solid #BBF7D0;">
-                <h3 class="card-title" style="color:#166534; font-size:14px; margin:0;"><i class="fas fa-list-ol"></i> Ranking SAW</h3>
+                <h3 class="card-title" style="color:#166534; font-size:14px; margin:0;">2. Nilai Mentah Lapangan (Kondisi)</h3>
             </div>
             <div class="card-body">
-                <p class="report-desc">Hasil nilai preferensi akhir (V) dan pemeringkatan metode SAW.</p>
-                <a href="cetak.php?type=saw&periode_id=<?= $selectedPeriodeId ?>" target="_blank" class="btn btn-success btn-sm btn-block">Cetak PDF</a>
+                <p class="report-desc">Rekapitulasi kondisi ekonomi dan sosial hasil pendataan lapangan oleh petugas.</p>
+                <a href="cetak.php?type=nilai_mentah&periode_id=<?= $selectedPeriodeId ?>" target="_blank" class="btn btn-success btn-sm btn-block" style="background:#166534; color:white;"><i class="fas fa-print"></i> Cetak PDF</a>
             </div>
         </div>
-
-        <!-- Ranking VIKOR -->
         <div class="card report-card">
-            <div class="card-header" style="background:#FEF3C7; border-bottom:1px solid #FDE68A;">
-                <h3 class="card-title" style="color:#92400E; font-size:14px; margin:0;"><i class="fas fa-list-ol"></i> Ranking VIKOR</h3>
+            <div class="card-header" style="background:#ECFEFF; border-bottom:1px solid #A5F3FC;">
+                <h3 class="card-title" style="color:#155E75; font-size:14px; margin:0;">3. Matriks Keputusan Konversi</h3>
             </div>
             <div class="card-body">
-                <p class="report-desc">Hasil Indeks VIKOR (Q), nilai S, nilai R, dan pemeringkatan.</p>
-                <a href="cetak.php?type=vikor&periode_id=<?= $selectedPeriodeId ?>" target="_blank" class="btn btn-warning btn-sm btn-block" style="color:#fff;">Cetak PDF</a>
+                <p class="report-desc">Konversi nilai kondisi keluarga menjadi skor numerik (bobot matriks) sesuai aturan kriteria.</p>
+                <a href="cetak.php?type=matriks_konversi&periode_id=<?= $selectedPeriodeId ?>" target="_blank" class="btn btn-info btn-sm btn-block" style="background:#155E75; color:white;"><i class="fas fa-print"></i> Cetak PDF</a>
             </div>
         </div>
-
-
     </div>
 
-    <!-- Kategori: Laporan Evaluasi -->
+    <!-- Kategori 2: Data Proses & Perhitungan -->
     <h4 class="section-title">
-        <i class="fas fa-balance-scale"></i> Laporan Evaluasi & Komparasi Ranking
+        <i class="fas fa-calculator"></i> 2. Laporan Perhitungan SPK
     </h4>
     <div class="report-grid">
-        <!-- Evaluasi Akurasi & Komparasi -->
         <div class="card report-card">
-            <div class="card-header" style="background:#F0FDFA; border-bottom:1px solid #99F6E4;">
-                <h3 class="card-title" style="color:#0F766E; font-size:14px; margin:0;"><i class="fas fa-percent"></i> Evaluasi Akurasi & Komparasi Ranking</h3>
+            <div class="card-header" style="background:#FDF2F8; border-bottom:1px solid #FBCFE8;">
+                <h3 class="card-title" style="color:#9D174D; font-size:14px; margin:0;">4. Hasil Perhitungan Metode SAW</h3>
             </div>
             <div class="card-body">
-                <p class="report-desc">Laporan gabungan pencapaian Exact Match, Top-N Match, Spearman Correlation, perbandingan ranking SAW vs VIKOR, dan ranking final (Ground Truth).</p>
-                <a href="cetak.php?type=evaluasi&periode_id=<?= $selectedPeriodeId ?>" target="_blank" class="btn btn-sm btn-block" style="background:#0D9488; color:white;">Cetak PDF</a>
+                <p class="report-desc">Matriks Normalisasi (SAW) dan hasil perankingan akhir dengan algoritma Simple Additive Weighting.</p>
+                <a href="cetak.php?type=hasil_saw&periode_id=<?= $selectedPeriodeId ?>" target="_blank" class="btn btn-sm btn-block" style="background:#9D174D; color:white;"><i class="fas fa-print"></i> Cetak PDF</a>
+            </div>
+        </div>
+        <div class="card report-card">
+            <div class="card-header" style="background:#FFF7ED; border-bottom:1px solid #FFEDD5;">
+                <h3 class="card-title" style="color:#C2410C; font-size:14px; margin:0;">5. Hasil Perhitungan Metode VIKOR</h3>
+            </div>
+            <div class="card-body">
+                <p class="report-desc">Skor S, R, Indeks Q (VIKOR), serta daftar solusi kompromi dan perankingan akhirnya.</p>
+                <a href="cetak.php?type=hasil_vikor&periode_id=<?= $selectedPeriodeId ?>" target="_blank" class="btn btn-sm btn-block" style="background:#C2410C; color:white;"><i class="fas fa-print"></i> Cetak PDF</a>
+            </div>
+        </div>
+        <div class="card report-card">
+            <div class="card-header" style="background:#F5F3FF; border-bottom:1px solid #DDD6FE;">
+                <h3 class="card-title" style="color:#5B21B6; font-size:14px; margin:0;">6. Integrasi Akhir Borda (Rekomendasi)</h3>
+            </div>
+            <div class="card-body">
+                <p class="report-desc">Perbandingan SAW vs VIKOR dan skor poin Borda yang menjadi hasil final peringkat rekomendasi sistem.</p>
+                <a href="cetak.php?type=hasil_borda&periode_id=<?= $selectedPeriodeId ?>" target="_blank" class="btn btn-sm btn-block" style="background:#5B21B6; color:white;"><i class="fas fa-print"></i> Cetak PDF</a>
             </div>
         </div>
     </div>
 
+    <!-- Kategori 3: Penetapan & Verifikasi -->
+    <h4 class="section-title">
+        <i class="fas fa-check-double"></i> 3. Laporan Keputusan Akhir
+    </h4>
+    <div class="report-grid">
+        <div class="card report-card">
+            <div class="card-header" style="background:#FFFBEB; border-bottom:1px solid #FDE68A;">
+                <h3 class="card-title" style="color:#92400E; font-size:14px; margin:0;">7. Penetapan Kuota (Oleh Admin)</h3>
+            </div>
+            <div class="card-body">
+                <p class="report-desc">Daftar Top-N calon yang dipilih masuk ke dalam kuota penerima berdasarkan peringkat Borda.</p>
+                <a href="cetak.php?type=penetapan_kuota&periode_id=<?= $selectedPeriodeId ?>" target="_blank" class="btn btn-sm btn-block" style="background:#D97706; color:white;"><i class="fas fa-print"></i> Cetak PDF</a>
+            </div>
+        </div>
+        <div class="card report-card">
+            <div class="card-header" style="background:#EFF6FF; border-bottom:1px solid #BFDBFE;">
+                <h3 class="card-title" style="color:#1E40AF; font-size:14px; margin:0;">8. Berita Acara Kelayakan Pimpinan</h3>
+            </div>
+            <div class="card-body">
+                <p class="report-desc">Surat keputusan (SK) daftar penerima PKH yang dinyatakan <strong>DISETUJUI (Layak)</strong> oleh Pimpinan.</p>
+                <a href="cetak.php?type=berita_acara&periode_id=<?= $selectedPeriodeId ?>" target="_blank" class="btn btn-primary btn-sm btn-block"><i class="fas fa-print"></i> Cetak PDF</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Kategori 4: Statistik & Grafik -->
+    <h4 class="section-title">
+        <i class="fas fa-chart-pie"></i> 4. Laporan Grafik Evaluasi
+    </h4>
+    <div class="report-grid">
+        <div class="card report-card">
+            <div class="card-header" style="background:#FEF2F2; border-bottom:1px solid #FECACA;">
+                <h3 class="card-title" style="color:#991B1B; font-size:14px; margin:0;">9. Tren Jumlah Calon & Kuota</h3>
+            </div>
+            <div class="card-body">
+                <p class="report-desc">Visualisasi berbentuk grafik tren jumlah usulan calon vs kuota yang terpenuhi secara historis.</p>
+                <a href="cetak_grafik.php?type=grafik_tren" target="_blank" class="btn btn-danger btn-sm btn-block"><i class="fas fa-chart-line"></i> Cetak PDF</a>
+            </div>
+        </div>
+        <div class="card report-card">
+            <div class="card-header" style="background:#F0FDF4; border-bottom:1px solid #BBF7D0;">
+                <h3 class="card-title" style="color:#166534; font-size:14px; margin:0;">10. Distribusi Status Kelayakan</h3>
+            </div>
+            <div class="card-body">
+                <p class="report-desc">Grafik persentase yang Disetujui, Ditolak, dan Survei Ulang dari seluruh pendaftar di periode ini.</p>
+                <a href="cetak_grafik.php?type=grafik_distribusi&periode_id=<?= $selectedPeriodeId ?>" target="_blank" class="btn btn-success btn-sm btn-block"><i class="fas fa-chart-pie"></i> Cetak PDF</a>
+            </div>
+        </div>
+        <div class="card report-card">
+            <div class="card-header" style="background:#EEF2FF; border-bottom:1px solid #C7D2FE;">
+                <h3 class="card-title" style="color:#4338CA; font-size:14px; margin:0;">11. Komposisi Kuota per Wilayah</h3>
+            </div>
+            <div class="card-body">
+                <p class="report-desc">Laporan pemetaan grafik sebaran penerima bantuan yang disetujui di tiap kecamatan/desa.</p>
+                <a href="cetak_grafik.php?type=grafik_wilayah&periode_id=<?= $selectedPeriodeId ?>" target="_blank" class="btn btn-sm btn-block" style="background:#4338CA; color:white;"><i class="fas fa-map-marker-alt"></i> Cetak PDF</a>
+            </div>
+        </div>
+    </div>
+    <?php endif; ?>
+
+<?php else: ?>
+    <div class="card">
+        <div class="card-body text-center" style="padding: 40px;">
+            <i class="fas fa-search" style="font-size: 40px; color: #cbd5e1; margin-bottom: 15px;"></i>
+            <h3 style="color: #64748b;">Pilih Periode Laporan</h3>
+            <p style="color: #94a3b8;">Silakan pilih tahun dan periode pada filter di atas untuk menampilkan daftar laporan yang tersedia.</p>
+        </div>
+    </div>
 <?php endif; ?>
 
 <?php require_once __DIR__ . '/../../includes/footer.php'; ?>

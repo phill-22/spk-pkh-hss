@@ -13,7 +13,7 @@ class NilaiAlternatif {
      * Get matriks nilai for a specific periode
      * Returns an array of alternatif, each containing their kriteria values
      */
-    public function getMatriksByPeriode($periodeId, $onlyComplete = false) {
+    public function getMatriksByPeriode($periodeId, $onlyComplete = false, $wilayahFilter = null) {
         // Get all active criteria for this periode
         $kriteria = $this->db->query(
             "SELECT id, kode, nama, tipe, tipe_input FROM kriteria WHERE periode_id = ? AND status = 'aktif' ORDER BY ranking ASC",
@@ -33,10 +33,23 @@ class NilaiAlternatif {
         unset($k);
 
         // Get all alternatif for this periode
-        $alternatif = $this->db->query(
-            "SELECT id, nik, nama_kk FROM alternatif WHERE periode_id = ? ORDER BY nama_kk ASC",
-            [$periodeId]
-        )->fetchAll();
+        if ($wilayahFilter) {
+            $alternatif = $this->db->query(
+                "SELECT a.id, a.nik, a.nama_kk, a.wilayah, v.status as verifikasi_status 
+                 FROM alternatif a 
+                 LEFT JOIN verifikasi v ON a.id = v.alternatif_id 
+                 WHERE a.periode_id = ? AND a.wilayah = ? ORDER BY a.nama_kk ASC",
+                [$periodeId, $wilayahFilter]
+            )->fetchAll();
+        } else {
+            $alternatif = $this->db->query(
+                "SELECT a.id, a.nik, a.nama_kk, a.wilayah, v.status as verifikasi_status 
+                 FROM alternatif a 
+                 LEFT JOIN verifikasi v ON a.id = v.alternatif_id 
+                 WHERE a.periode_id = ? ORDER BY a.nama_kk ASC",
+                [$periodeId]
+            )->fetchAll();
+        }
 
         $result = [];
         foreach ($alternatif as $alt) {
@@ -149,7 +162,7 @@ class NilaiAlternatif {
      * Import from CSV
      * Returns array with 'success' count and 'errors' array
      */
-    public function importCSV($filePath, $periodeId) {
+    public function importCSV($filePath, $periodeId, $wilayahFilter = null) {
         $result = ['success' => 0, 'errors' => [], 'skipped' => 0];
         
         if (($handle = fopen($filePath, 'r')) === false) {
@@ -210,10 +223,18 @@ class NilaiAlternatif {
             }
 
             // Find alternatif by NIK and periodeId
-            $alt = $this->db->query("SELECT id FROM alternatif WHERE nik = ? AND periode_id = ?", [$nik, $periodeId])->fetch();
-            if (!$alt) {
-                $result['errors'][] = "Baris $rowNum: NIK '$nik' tidak ditemukan pada periode ini.";
-                continue;
+            if ($wilayahFilter) {
+                $alt = $this->db->query("SELECT id FROM alternatif WHERE nik = ? AND periode_id = ? AND wilayah = ?", [$nik, $periodeId, $wilayahFilter])->fetch();
+                if (!$alt) {
+                    $result['errors'][] = "Baris $rowNum: NIK '$nik' tidak ditemukan pada periode dan wilayah tugas Anda.";
+                    continue;
+                }
+            } else {
+                $alt = $this->db->query("SELECT id FROM alternatif WHERE nik = ? AND periode_id = ?", [$nik, $periodeId])->fetch();
+                if (!$alt) {
+                    $result['errors'][] = "Baris $rowNum: NIK '$nik' tidak ditemukan pada periode ini.";
+                    continue;
+                }
             }
 
             $alternatifId = $alt['id'];

@@ -62,22 +62,23 @@ class Kriteria {
      * Create new kriteria
      */
     public function create($periodeId, $data) {
-        $ranking = $this->getNextRanking($periodeId);
-        $sql = "INSERT INTO kriteria (periode_id, kode, nama, tipe, ranking, tipe_input, keterangan, status) 
-                VALUES (?, ?, ?, ?, ?, ?, ?, 'aktif')";
+        $ranking = $this->getNextRanking($periodeId); // keeping this for sequence
+        $sql = "INSERT INTO kriteria (periode_id, kode, nama, tipe, bobot, ranking, tipe_input, keterangan, status) 
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'aktif')";
         $this->db->query($sql, [
             $periodeId,
             strtoupper($data['kode']),
             $data['nama'],
             $data['tipe'],
+            $data['bobot'],
             $ranking,
             $data['tipe_input'] ?? 'angka',
             $data['keterangan'] ?? null
         ]);
         $id = $this->db->lastInsertId();
         
-        // Recalculate ROC weights
-        $this->recalculateROC($periodeId);
+        // Clear previous calculations as they are now invalid
+        $this->clearCalculations($periodeId);
         
         return $id;
     }
@@ -86,39 +87,51 @@ class Kriteria {
      * Update existing kriteria
      */
     public function update($id, $data) {
-        $sql = "UPDATE kriteria SET kode=?, nama=?, tipe=?, tipe_input=?, keterangan=? WHERE id=?";
+        $sql = "UPDATE kriteria SET kode=?, nama=?, tipe=?, bobot=?, tipe_input=?, keterangan=? WHERE id=?";
         $this->db->query($sql, [
             strtoupper($data['kode']),
             $data['nama'],
             $data['tipe'],
+            $data['bobot'],
             $data['tipe_input'] ?? 'angka',
             $data['keterangan'] ?? null,
             $id
         ]);
+        
+        // Fetch periode_id and clear calculations
+        $k = $this->db->query("SELECT periode_id FROM kriteria WHERE id = ?", [$id])->fetch();
+        if ($k) {
+            $this->clearCalculations($k['periode_id']);
+        }
     }
 
     /**
      * Delete kriteria and reorder rankings
      */
     public function delete($id) {
-        $k = $this->getById($id);
+        $k = $this->db->query("SELECT periode_id FROM kriteria WHERE id = ?", [$id])->fetch();
         if ($k) {
-            $periodeId = $k['periode_id'];
             $this->db->query("DELETE FROM kriteria WHERE id = ?", [$id]);
-            $this->reorderRankings($periodeId);
-            $this->recalculateROC($periodeId);
+            $this->clearCalculations($k['periode_id']);
         }
+    }
+    
+    /**
+     * Clear calculation results when criteria changes
+     */
+    private function clearCalculations($periodeId) {
+        $this->db->query("DELETE FROM hasil_saw WHERE periode_id = ?", [$periodeId]);
+        $this->db->query("DELETE FROM hasil_vikor WHERE periode_id = ?", [$periodeId]);
     }
 
     /**
      * Update ranking order from array of IDs
      * $order = [id1, id2, id3, ...] — position = ranking
      */
-    public function updateRankingOrder($periodeId, $order) {
-        foreach ($order as $rank => $id) {
-            $this->db->query("UPDATE kriteria SET ranking = ? WHERE id = ? AND periode_id = ?", [$rank + 1, $id, $periodeId]);
+    public function updateRanking($periodeId, $rankingData) {
+        foreach ($rankingData as $id => $rank) {
+            $this->db->query("UPDATE kriteria SET ranking = ? WHERE id = ? AND periode_id = ?", [$rank, $id, $periodeId]);
         }
-        $this->recalculateROC($periodeId);
     }
 
     /**
@@ -135,9 +148,10 @@ class Kriteria {
      * Recalculate ROC weights based on current rankings
      */
     public function recalculateROC($periodeId) {
-        require_once __DIR__ . '/ROC.php';
-        $roc = new ROC();
-        $roc->calculateAndSave($periodeId);
+        // Disabled since we use manual bobot
+        // require_once __DIR__ . '/ROC.php';
+        // $roc = new ROC();
+        // $roc->calculateAndSave($periodeId);
     }
 
     /**

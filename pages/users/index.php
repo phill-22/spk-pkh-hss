@@ -36,6 +36,8 @@ $users = $db->query("SELECT * FROM users ORDER BY created_at DESC")->fetchAll();
                         <th>No</th>
                         <th>Username</th>
                         <th>Nama Lengkap</th>
+                        <th>Jabatan</th>
+                        <th>Wilayah</th>
                         <th>Role</th>
                         <th>Tanggal Dibuat</th>
                         <th>Aksi</th>
@@ -46,7 +48,12 @@ $users = $db->query("SELECT * FROM users ORDER BY created_at DESC")->fetchAll();
                     <tr>
                         <td><?= $index + 1 ?></td>
                         <td><?= htmlspecialchars($u['username']) ?></td>
-                        <td><?= htmlspecialchars($u['nama_lengkap']) ?></td>
+                        <td>
+                            <?= htmlspecialchars($u['nama_lengkap']) ?>
+                            <?= !empty($u['nip']) ? '<br><small class="text-muted">NIP: '.htmlspecialchars($u['nip']).'</small>' : '' ?>
+                        </td>
+                        <td><?= !empty($u['jabatan']) ? htmlspecialchars($u['jabatan']) : '-' ?></td>
+                        <td><?= !empty($u['wilayah']) ? htmlspecialchars($u['wilayah']) : '<i class="text-muted">Semua Wilayah</i>' ?></td>
                         <td>
                             <span class="badge badge-<?= strtolower($u['role']) ?>">
                                 <?= ucfirst($u['role']) ?>

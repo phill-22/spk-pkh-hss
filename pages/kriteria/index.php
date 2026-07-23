@@ -4,10 +4,8 @@ require_once __DIR__ . '/../../includes/header.php';
 $auth->checkAccess(['admin', 'petugas', 'pimpinan']);
 
 require_once __DIR__ . '/../../classes/Kriteria.php';
-require_once __DIR__ . '/../../classes/ROC.php';
 
 $kriteria = new Kriteria();
-$roc = new ROC();
 
 // Handle copy action
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'copy_criteria') {
@@ -40,26 +38,25 @@ $error = $_GET['error'] ?? '';
 
 <div class="page-header">
     <div>
-        <h2 class="page-title"><i class="fas fa-sliders-h"></i> Kriteria & Bobot ROC</h2>
-        <p class="page-subtitle">Kelola kriteria penilaian dan bobot Rank Order Centroid</p>
+        <h2 class="page-title"><i class="fas fa-sliders-h"></i> Kriteria & Bobot Manual</h2>
+        <p class="page-subtitle">Kelola kriteria penilaian dan bobot kriteria</p>
     </div>
     <?php if (!$isReadOnly): ?>
     <div class="page-actions">
         <a href="pengaturan_nilai.php" class="btn btn-info btn-sm"><i class="fas fa-cogs"></i> Pengaturan Penilaian</a>
-        <a href="ranking.php" class="btn btn-warning btn-sm"><i class="fas fa-sort-amount-up"></i> Atur Ranking ROC</a>
         <a href="form.php" class="btn btn-primary btn-sm"><i class="fas fa-plus"></i> Tambah Kriteria</a>
     </div>
     <?php endif; ?>
 </div>
 
 <?php if ($msg === 'created'): ?>
-    <div class="alert alert-success"><i class="fas fa-check-circle"></i> Kriteria berhasil ditambahkan & bobot ROC diperbarui.</div>
+    <div class="alert alert-success"><i class="fas fa-check-circle"></i> Kriteria berhasil ditambahkan.</div>
 <?php elseif ($msg === 'updated'): ?>
     <div class="alert alert-success"><i class="fas fa-check-circle"></i> Kriteria berhasil diperbarui.</div>
 <?php elseif ($msg === 'deleted'): ?>
-    <div class="alert alert-success"><i class="fas fa-check-circle"></i> Kriteria berhasil dihapus & ranking diperbarui.</div>
-<?php elseif ($msg === 'ranking_updated'): ?>
-    <div class="alert alert-success"><i class="fas fa-check-circle"></i> Urutan ranking & bobot ROC berhasil diperbarui.</div>
+    <div class="alert alert-success"><i class="fas fa-check-circle"></i> Kriteria berhasil dihapus.</div>
+<?php elseif ($msg === 'urutan_updated'): ?>
+    <div class="alert alert-success"><i class="fas fa-check-circle"></i> Urutan kriteria berhasil diperbarui.</div>
 <?php elseif ($msg === 'copied'): ?>
     <div class="alert alert-success"><i class="fas fa-check-circle"></i> Kriteria dan aturan penilaian berhasil disalin dari periode lain.</div>
 <?php endif; ?>
@@ -84,10 +81,25 @@ $error = $_GET['error'] ?? '';
     </div>
 <?php endif; ?>
 
-<!-- ROC Weight Summary Card -->
+<?php 
+$activeKriteria = array_filter($dataKriteria, fn($k) => $k['status'] === 'aktif');
+$totalBobot = array_sum(array_column($activeKriteria, 'bobot'));
+$isBobotValid = abs($totalBobot - 1.0) < 0.0001; // toleransi float
+?>
+
+<!-- Weight Summary Card -->
 <div class="card">
     <div class="card-header">
-        <h3 class="card-title"><i class="fas fa-balance-scale"></i> Bobot ROC (n = <?= count(array_filter($dataKriteria, fn($k) => $k['status'] === 'aktif')) ?>)</h3>
+        <h3 class="card-title"><i class="fas fa-balance-scale"></i> Bobot Kriteria (n = <?= count($activeKriteria) ?>)</h3>
+        <?php if (!$isBobotValid && count($activeKriteria) > 0): ?>
+            <span class="badge badge-danger" style="margin-left: 10px; font-size: 13px;">
+                <i class="fas fa-exclamation-triangle"></i> Peringatan: Total Bobot = <?= number_format($totalBobot * 100, 2) ?>% (Seharusnya 100%)
+            </span>
+        <?php else: ?>
+            <span class="badge badge-success" style="margin-left: 10px; font-size: 13px;">
+                <i class="fas fa-check-circle"></i> Total Bobot: <?= number_format($totalBobot * 100, 2) ?>%
+            </span>
+        <?php endif; ?>
     </div>
     <div class="card-body">
         <div class="roc-weight-bars">
@@ -119,11 +131,10 @@ $error = $_GET['error'] ?? '';
             <table class="table">
                 <thead>
                     <tr>
-                        <th>Ranking</th>
                         <th>Kode</th>
                         <th>Nama Kriteria</th>
                         <th>Tipe</th>
-                        <th>Bobot ROC</th>
+                        <th>Bobot</th>
                         <th>Tipe Input</th>
                         <th>Status</th>
                         <?php if (!$isReadOnly): ?><th>Aksi</th><?php endif; ?>
@@ -132,9 +143,6 @@ $error = $_GET['error'] ?? '';
                 <tbody>
                     <?php foreach ($dataKriteria as $k): ?>
                     <tr class="<?= $k['status'] === 'nonaktif' ? 'row-disabled' : '' ?>">
-                        <td>
-                            <span class="ranking-badge">#<?= $k['ranking'] ?></span>
-                        </td>
                         <td><strong><?= htmlspecialchars($k['kode']) ?></strong></td>
                         <td>
                             <?= htmlspecialchars($k['nama']) ?>
@@ -148,8 +156,8 @@ $error = $_GET['error'] ?? '';
                             </span>
                         </td>
                         <td>
-                            <strong><?= number_format($k['bobot'], 6) ?></strong>
-                            <br><small class="text-muted">(<?= number_format($k['bobot'] * 100, 2) ?>%)</small>
+                            <strong><?= number_format($k['bobot'] * 100, 2) ?>%</strong>
+                            <br><small class="text-muted">(<?= number_format($k['bobot'], 4) ?>)</small>
                         </td>
                         <td>
                             <span class="badge" style="background:#f1f5f9; color:#475569;">
@@ -177,7 +185,7 @@ $error = $_GET['error'] ?? '';
                                 <form action="delete.php" method="POST" class="delete-form" style="display:inline;">
                                     <input type="hidden" name="id" value="<?= $k['id'] ?>">
                                     <button type="submit" class="btn btn-sm btn-danger" title="Hapus" 
-                                            onclick="return confirm('Yakin hapus kriteria <?= htmlspecialchars($k['kode']) ?>? Bobot ROC akan dihitung ulang.');">
+                                            onclick="return confirm('Yakin hapus kriteria <?= htmlspecialchars($k['kode']) ?>?');">
                                         <i class="fas fa-trash"></i>
                                     </button>
                                 </form>
@@ -187,7 +195,7 @@ $error = $_GET['error'] ?? '';
                     </tr>
                     <?php endforeach; ?>
                     <?php if (empty($dataKriteria)): ?>
-                    <tr><td colspan="<?= $isReadOnly ? '7' : '8' ?>" style="text-align:center; padding: 30px 10px; color: #64748b;">
+                    <tr><td colspan="<?= $isReadOnly ? '6' : '7' ?>" style="text-align:center; padding: 30px 10px; color: #64748b;">
                         <i class="fas fa-folder-open" style="font-size: 32px; color: #cbd5e1; margin-bottom: 10px;"></i><br>
                         Belum ada kriteria di periode ini.
                     </td></tr>

@@ -36,7 +36,7 @@ $current_dir = basename(dirname($_SERVER['PHP_SELF']));
         
         <li>
             <a href="<?= base_url('pages/kriteria/index.php') ?>" class="<?= ($current_dir == 'kriteria' && $current_page != 'pengaturan_nilai.php') ? 'active' : '' ?>">
-                <i class="fas fa-sliders-h"></i> <span class="menu-text">Kriteria & Bobot ROC</span>
+                <i class="fas fa-sliders-h"></i> <span class="menu-text">Kriteria & Bobot</span>
             </a>
         </li>
 
@@ -51,11 +51,16 @@ $current_dir = basename(dirname($_SERVER['PHP_SELF']));
                 <i class="fas fa-calendar-alt"></i> <span class="menu-text">Periode Penilaian</span>
             </a>
         </li>
+        <li>
+            <a href="<?= base_url('pages/wilayah/index.php') ?>" class="<?= $current_dir == 'wilayah' ? 'active' : '' ?>">
+                <i class="fas fa-map-marked-alt"></i> <span class="menu-text">Manajemen Wilayah</span>
+            </a>
+        </li>
         <?php endif; ?>
 
         <?php if (in_array($role, ['admin', 'petugas'])): ?>
         <li class="sidebar-section">
-            <span class="menu-text sidebar-section-text">TRANSAKSI & PERHITUNGAN</span>
+            <span class="menu-text sidebar-section-text">PROSES & PERHITUNGAN</span>
         </li>
 
         <li>
@@ -86,6 +91,7 @@ $current_dir = basename(dirname($_SERVER['PHP_SELF']));
             </a>
         </li>
 
+        <?php if ($role != 'petugas'): ?>
         <li>
             <a href="<?= base_url('pages/perhitungan/saw.php') ?>" class="<?= ($current_dir == 'perhitungan' && basename($_SERVER['PHP_SELF']) == 'saw.php') ? 'active' : '' ?>">
                 <i class="fas fa-calculator"></i> <span class="menu-text">Perhitungan SAW</span>
@@ -104,14 +110,15 @@ $current_dir = basename(dirname($_SERVER['PHP_SELF']));
             </a>
         </li>
         <?php endif; ?>
+        <?php endif; ?>
 
         <?php if ($role == 'pimpinan'): ?>
         <li class="sidebar-section">
             <span class="menu-text sidebar-section-text">DATA MASTER</span>
         </li>
         <li>
-            <a href="<?= base_url('pages/kriteria/index.php') ?>" class="<?= $current_dir == 'kriteria' ? 'active' : '' ?>">
-                <i class="fas fa-sliders-h"></i> <span class="menu-text">Kriteria & Bobot ROC</span>
+            <a href="<?= BASE_URL ?>/pages/kriteria/index.php" class="sidebar-menu-item <?= $current_page == 'kriteria' ? 'active' : '' ?>">
+                <i class="fas fa-sliders-h"></i> <span class="menu-text">Kriteria & Bobot</span>
             </a>
         </li>
         <li>
@@ -122,6 +129,11 @@ $current_dir = basename(dirname($_SERVER['PHP_SELF']));
         <li>
             <a href="<?= base_url('pages/alternatif/index.php') ?>" class="<?= $current_dir == 'alternatif' ? 'active' : '' ?>">
                 <i class="fas fa-user-friends"></i> <span class="menu-text">Data Calon Penerima</span>
+            </a>
+        </li>
+        <li>
+            <a href="<?= base_url('pages/nilai/hasil.php') ?>" class="<?= ($current_dir == 'nilai' && $current_page == 'hasil.php') ? 'active' : '' ?>">
+                <i class="fas fa-eye"></i> <span class="menu-text">Hasil Proses Penilaian</span>
             </a>
         </li>
         <?php endif; ?>

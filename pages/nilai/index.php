@@ -19,12 +19,25 @@ $subModel = new SubKriteria();
 $isReadOnly = ($role === 'pimpinan' || $isArsip);
 $selectedPeriodeId = $globalPeriodeId ?? null;
 
+$wilayahFilter = null;
+if ($role === 'petugas' && !empty($_SESSION['wilayah'])) {
+    $wilayahFilter = $_SESSION['wilayah'];
+}
+
 $matriks = null;
 $isDataLengkap = false;
+$search = $_GET['search'] ?? '';
 
 if ($selectedPeriodeId) {
-    $matriks = $nilaiModel->getMatriksByPeriode($selectedPeriodeId);
+    $matriks = $nilaiModel->getMatriksByPeriode($selectedPeriodeId, false, $wilayahFilter);
     $isDataLengkap = $nilaiModel->isDataLengkap($selectedPeriodeId);
+    
+    if ($search && !empty($matriks['data'])) {
+        $matriks['data'] = array_filter($matriks['data'], function($row) use ($search) {
+            $alt = $row['alternatif'];
+            return stripos($alt['nama_kk'], $search) !== false || stripos($alt['nik'], $search) !== false;
+        });
+    }
 }
 
 // Build rules lookup per kriteria
@@ -72,7 +85,17 @@ if ($matriks) {
 
 <!-- Periode dipilih dari header global -->
 
-<?php if ($matriks): ?>
+<?php if ($globalPeriodeId === 'all'): ?>
+    <div class="card" style="border-top: 4px solid var(--warning);">
+        <div class="card-body" style="text-align: center; padding: 40px 20px;">
+            <i class="fas fa-exclamation-triangle" style="font-size: 48px; color: var(--warning); margin-bottom: 20px;"></i>
+            <h3>Mode Semua Periode Aktif</h3>
+            <p style="color: var(--text-secondary); max-width: 600px; margin: 0 auto;">
+                Anda sedang melihat semua periode sekaligus. Untuk memasukkan nilai dan melihat panduan, silakan pilih <strong>satu periode spesifik</strong> (misalnya: Periode 2026) melalui pilihan di pojok kanan atas layar.
+            </p>
+        </div>
+    </div>
+<?php elseif ($matriks): ?>
 
     <!-- Keterangan Input per Kriteria -->
     <div class="card" style="border-left: 4px solid var(--info); margin-bottom: 8px;">
@@ -134,9 +157,17 @@ if ($matriks) {
                             <option value="empty">Belum Input (Sama Sekali)</option>
                             <option value="partial">Sebagian (Belum Lengkap)</option>
                             <option value="complete">Lengkap</option>
+                            <option value="survei_ulang">🔄 Survei Ulang</option>
                         </select>
                     </div>
                 </div>
+
+                <?php if ($search): ?>
+                    <div class="alert alert-info" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; background: #e0f2fe; border-left: 4px solid #0284c7; color: #0369a1; padding: 10px 15px; border-radius: 6px;">
+                        <span style="font-size: 13px; font-weight: 500;"><i class="fas fa-search"></i> Menampilkan data calon dengan NIK/Nama mengandung <strong>"<?= htmlspecialchars($search) ?>"</strong></span>
+                        <a href="index.php" class="btn btn-xs" style="background:#fff; border: 1px solid #0284c7; color:#0284c7; padding:4px 10px; font-size:11px; text-decoration:none; border-radius:4px; font-weight:600;">Tampilkan Semua</a>
+                    </div>
+                <?php endif; ?>
 
                 <form action="save.php" method="POST" id="formNilai">
                     <input type="hidden" name="periode_id" value="<?= $selectedPeriodeId ?>">
@@ -151,7 +182,8 @@ if ($matriks) {
                                         <th style="min-width: 40px; text-align: center;"><input type="checkbox" id="checkAll"></th>
                                         <?php endif; ?>
                                         <th style="min-width: 50px; text-align: center;">No</th>
-                                        <th style="min-width: 200px;">Nama Calon (NIK)</th>
+                                        <th style="min-width: 180px;">Nama Calon (NIK)</th>
+                                        <th style="text-align: center; min-width: 110px;">Status</th>
                                         <?php foreach ($matriks['kriteria'] as $k): ?>
                                             <th style="text-align: center; min-width: 150px; padding-right: 25px;">
                                                 <?= htmlspecialchars($k['nama']) ?>
@@ -171,7 +203,7 @@ if ($matriks) {
                                         $nilai = $row['nilai'];
                                         $statusClass = $alt['is_complete'] ? 'complete' : ($alt['has_any_value'] ? 'partial' : 'empty');
                                     ?>
-                                    <tr class="alt-row" data-status="<?= $statusClass ?>">
+                                    <tr class="alt-row" data-status="<?= $statusClass ?>" data-survei-ulang="<?= ($alt['verifikasi_status'] ?? '') === 'survei_ulang' ? 'true' : 'false' ?>">
                                         <?php if (!$isReadOnly): ?>
                                         <td style="text-align: center; vertical-align: middle;">
                                             <input type="checkbox" name="selected_alts[]" value="<?= $alt['id'] ?>" class="checkItem">
@@ -179,18 +211,29 @@ if ($matriks) {
                                         <?php endif; ?>
                                         <td style="text-align: center; font-weight: 600; color: var(--text-muted);"><?= $index + 1 ?></td>
                                         <td>
-                                            <strong><?= htmlspecialchars($alt['nama_kk']) ?></strong>
-                                            <?php
-                                            if ($alt['is_complete']) {
-                                                echo '<span class="badge badge-status-aktif" style="font-size:10px; margin-left:5px;">Lengkap</span>';
-                                            } elseif ($alt['has_any_value']) {
-                                                echo '<span class="badge badge-warning" style="font-size:10px; margin-left:5px; background: #f59e0b; color: white;">Sebagian</span>';
-                                            } else {
-                                                echo '<span class="badge badge-danger" style="font-size:10px; margin-left:5px; background: #ef4444; color: white;">Belum Input</span>';
-                                            }
-                                            ?>
+                                            <strong style="color: var(--text-dark);"><?= htmlspecialchars($alt['nama_kk']) ?></strong>
                                             <br>
-                                            <small class="text-muted"><?= htmlspecialchars($alt['nik']) ?></small>
+                                            <small class="text-muted" style="font-family: monospace;"><?= htmlspecialchars($alt['nik']) ?></small>
+                                        </td>
+                                        <td style="text-align: center; vertical-align: middle;">
+                                            <div style="display: flex; flex-direction: column; gap: 4px; align-items: center;">
+                                                <?php
+                                                if ($alt['is_complete']) {
+                                                    echo '<span class="badge badge-status-aktif" style="font-size:10px; width: 85px; text-align: center;">Lengkap</span>';
+                                                } elseif ($alt['has_any_value']) {
+                                                    echo '<span class="badge badge-warning" style="font-size:10px; background: #f59e0b; color: white; width: 85px; text-align: center;">Sebagian</span>';
+                                                } else {
+                                                    echo '<span class="badge badge-danger" style="font-size:10px; background: #ef4444; color: white; width: 85px; text-align: center;">Belum Input</span>';
+                                                }
+                                                if (in_array($alt['verifikasi_status'] ?? '', ['disetujui', 'ditolak'])) {
+                                                    echo '<span class="badge badge-secondary" style="font-size:10px; width: 85px; text-align: center;">Terkunci</span>';
+                                                }
+                                                if (($alt['verifikasi_status'] ?? '') === 'survei_ulang') {
+                                                    echo '<span class="badge" style="font-size:10px; background: #ff9800; color: white; width: 85px; text-align: center;"><i class="fas fa-redo"></i> Survei</span>';
+                                                }
+                                                $isRowReadOnly = $isReadOnly || in_array($alt['verifikasi_status'] ?? '', ['disetujui', 'ditolak']);
+                                                ?>
+                                            </div>
                                         </td>
                                         <?php foreach ($matriks['kriteria'] as $k): 
                                             $id_k = $k['id'];
@@ -200,13 +243,19 @@ if ($matriks) {
                                             $rules = $kriteriaRules[$id_k] ?? [];
                                         ?>
                                             <td style="padding: 5px;">
-                                                <?php echo renderInput($alt['id'], $id_k, $mode, $rules, $displayVal, $isReadOnly, $k); ?>
+                                                <?php echo renderInput($alt['id'], $id_k, $mode, $rules, $displayVal, $isRowReadOnly, $k); ?>
                                             </td>
                                         <?php endforeach; ?>
-                                        <?php if (!$isReadOnly): ?>
+                                        <?php if (!$isRowReadOnly): ?>
                                         <td style="text-align: center; vertical-align: middle;">
                                             <button type="button" class="btn btn-sm btn-primary" onclick="saveRow(<?= $alt['id'] ?>)" title="Simpan baris ini saja">
                                                 <i class="fas fa-save"></i>
+                                            </button>
+                                        </td>
+                                        <?php elseif (!$isReadOnly): ?>
+                                        <td style="text-align: center; vertical-align: middle;">
+                                            <button type="button" class="btn btn-sm btn-secondary" title="Data Terkunci" disabled>
+                                                <i class="fas fa-lock"></i>
                                             </button>
                                         </td>
                                         <?php endif; ?>
@@ -224,7 +273,7 @@ if ($matriks) {
                             $nilai = $row['nilai'];
                             $statusClass = $alt['is_complete'] ? 'complete' : ($alt['has_any_value'] ? 'partial' : 'empty');
                         ?>
-                        <div class="nilai-card alt-card" data-status="<?= $statusClass ?>">
+                        <div class="nilai-card alt-card" data-status="<?= $statusClass ?>" data-survei-ulang="<?= ($alt['verifikasi_status'] ?? '') === 'survei_ulang' ? 'true' : 'false' ?>">
                             <div class="nilai-card-header">
                                 <div class="nilai-card-number"><?= $index + 1 ?></div>
                                 <div>
@@ -240,13 +289,21 @@ if ($matriks) {
                                 }
                                 ?>
                                 <div style="margin-left: auto;">
-                                    <span class="badge" style="background: <?= $filled === $total ? '#D4EDDA' : '#FFF3CD' ?>; color: <?= $filled === $total ? '#155724' : '#856404' ?>;">
-                                        <?= $filled ?>/<?= $total ?> terisi
-                                    </span>
-                                </div>
-                            </div>
-                            <div class="nilai-card-body">
-                                <?php foreach ($matriks['kriteria'] as $k): 
+                                            <?php if (($alt['verifikasi_status'] ?? '') === 'survei_ulang'): ?>
+                                                <span class="badge" style="margin-right: 5px; background: #ff9800; color: white;"><i class="fas fa-redo"></i> Survei Ulang</span>
+                                            <?php endif; ?>
+                                            <?php if (in_array($alt['verifikasi_status'] ?? '', ['disetujui', 'ditolak'])): ?>
+                                                <span class="badge badge-secondary" style="margin-right: 5px;">Terkunci</span>
+                                            <?php endif; ?>
+                                            <span class="badge" style="background: <?= $filled === $total ? '#D4EDDA' : '#FFF3CD' ?>; color: <?= $filled === $total ? '#155724' : '#856404' ?>;">
+                                                <?= $filled ?>/<?= $total ?> terisi
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div class="nilai-card-body">
+                                        <?php 
+                                        $isRowReadOnly = $isReadOnly || in_array($alt['verifikasi_status'] ?? '', ['disetujui', 'ditolak']);
+                                        foreach ($matriks['kriteria'] as $k):  
                                     $id_k = $k['id'];
                                     $val = $nilai[$id_k] ?? null;
                                     $displayVal = $val ? $val['raw'] : '';
@@ -263,9 +320,9 @@ if ($matriks) {
                                         </span>
                                     </label>
                                     <div class="nilai-field-input">
-                                        <?php echo renderInputCard($alt['id'], $id_k, $mode, $rules, $displayVal, $isReadOnly, $k); ?>
+                                        <?php echo renderInputCard($alt['id'], $id_k, $mode, $rules, $displayVal, $isRowReadOnly, $k); ?>
                                     </div>
-                                    <?php if ($mappedVal !== '' && $mappedVal !== null): ?>
+                                    <?php if ($role !== 'petugas' && $mappedVal !== '' && $mappedVal !== null): ?>
                                         <div class="nilai-field-mapped">
                                             Skor terproses: <strong><?= $mappedVal ?></strong>
                                         </div>
@@ -273,7 +330,7 @@ if ($matriks) {
                                 </div>
                                 <?php endforeach; ?>
                             </div>
-                            <?php if (!$isReadOnly): ?>
+                            <?php if (!$isRowReadOnly): ?>
                             <div style="padding: 12px 20px; background: #f8fafc; border-top: 1px solid var(--border-light); text-align: right;">
                                 <button type="button" class="btn btn-sm btn-primary" onclick="saveRow(<?= $alt['id'] ?>)">
                                     <i class="fas fa-save"></i> Simpan Orang Ini
@@ -355,12 +412,12 @@ function renderInput($altId, $kriteriaId, $mode, $rules, $currentVal, $isReadOnl
             if ($valToDisplay !== '' && is_numeric($valToDisplay)) {
                 $valToDisplay = 'Rp ' . number_format((float)$valToDisplay, 0, ',', '.');
             }
-            $html .= '<input type="text" name="'.$name.'" class="form-control format-rupiah" style="width: 100%; min-width: 130px; text-align: center; margin: 0 auto; padding: 5px; font-size: 12px;" value="'.htmlspecialchars($valToDisplay).'" '.($isReadOnly ? 'readonly' : 'required').' placeholder="Rp ...">';
+            $html .= '<input type="text" name="'.$name.'" class="form-control format-rupiah" style="width: 100%; min-width: 130px; text-align: center; margin: 0 auto; padding: 5px; font-size: 12px;" value="'.htmlspecialchars($valToDisplay ?? '').'" '.($isReadOnly ? 'readonly' : 'required').' placeholder="Rp ...">';
             break;
             
         case 'angka_direct':
         default:
-            $html .= '<input type="text" name="'.$name.'" class="form-control" style="width: 100%; min-width: 100px; text-align: center; margin: 0 auto; padding: 5px; font-size: 12px;" value="'.htmlspecialchars($currentVal).'" '.($isReadOnly ? 'readonly' : 'required').' placeholder="Masukkan angka">';
+            $html .= '<input type="text" name="'.$name.'" class="form-control" style="width: 100%; min-width: 100px; text-align: center; margin: 0 auto; padding: 5px; font-size: 12px;" value="'.htmlspecialchars($currentVal ?? '').'" '.($isReadOnly ? 'readonly' : 'required').' placeholder="Masukkan angka">';
             break;
     }
     
@@ -660,10 +717,12 @@ function filterStatusData() {
     var tableRows = document.querySelectorAll('#view-table tbody tr.alt-row');
     tableRows.forEach(function(row) {
         var rowStatus = row.getAttribute('data-status');
+        var rowSurveiUlang = row.getAttribute('data-survei-ulang');
         var show = false;
         
         if (status === 'all') show = true;
         else if (status === 'incomplete') show = (rowStatus === 'empty' || rowStatus === 'partial');
+        else if (status === 'survei_ulang') show = (rowSurveiUlang === 'true');
         else show = (rowStatus === status);
         
         row.style.display = show ? '' : 'none';
@@ -673,10 +732,12 @@ function filterStatusData() {
     var cards = document.querySelectorAll('#view-card .alt-card');
     cards.forEach(function(card) {
         var cardStatus = card.getAttribute('data-status');
+        var cardSurveiUlang = card.getAttribute('data-survei-ulang');
         var show = false;
         
         if (status === 'all') show = true;
         else if (status === 'incomplete') show = (cardStatus === 'empty' || cardStatus === 'partial');
+        else if (status === 'survei_ulang') show = (cardSurveiUlang === 'true');
         else show = (cardStatus === status);
         
         card.style.display = show ? 'block' : 'none';

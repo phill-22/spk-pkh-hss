@@ -24,7 +24,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['file_csv'])) {
         $fileExt = strtolower(pathinfo($_FILES['file_csv']['name'], PATHINFO_EXTENSION));
         
         if ($fileExt === 'csv' || strpos($fileType, 'csv') !== false || strpos($fileType, 'text') !== false) {
-            $result = $nilaiModel->importCSV($fileTmp, $periodeId);
+            $wilayahFilter = null;
+            if (isset($_SESSION['role']) && $_SESSION['role'] === 'petugas') {
+                $wilayahFilter = $_SESSION['wilayah'] ?? null;
+            }
+
+            $result = $nilaiModel->importCSV($fileTmp, $periodeId, $wilayahFilter);
             $auth->logActivity($_SESSION['user_id'], 'Import Nilai Alternatif', "Mengimpor nilai dari {$result['success']} data alternatif via CSV");
             
             if (empty($result['errors'])) {

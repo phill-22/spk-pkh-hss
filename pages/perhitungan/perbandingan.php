@@ -10,6 +10,9 @@ $hasilSaw = [];
 $hasilVikor = [];
 $gabungan = []; // To compare ranks side-by-side
 
+require_once __DIR__ . '/../../classes/Evaluasi.php';
+$evalModel = new Evaluasi();
+
 if ($selectedPeriodeId) {
     $db = Database::getInstance();
     
@@ -37,6 +40,7 @@ if ($selectedPeriodeId) {
     $altMap = [];
     foreach ($saw_raw as $s) {
         $altMap[$s['alt_id']] = [
+            'alternatif_id' => $s['alt_id'],
             'nama_kk' => $s['nama_kk'],
             'saw_val' => $s['nilai_preferensi'],
             'saw_rank' => $s['ranking']
@@ -45,26 +49,63 @@ if ($selectedPeriodeId) {
     
     foreach ($vikor_raw as $v) {
         if (!isset($altMap[$v['alt_id']])) {
-            $altMap[$v['alt_id']] = ['nama_kk' => $v['nama_kk']];
+            $altMap[$v['alt_id']] = ['alternatif_id' => $v['alt_id'], 'nama_kk' => $v['nama_kk']];
         }
         $altMap[$v['alt_id']]['vikor_val'] = $v['nilai_q'];
         $altMap[$v['alt_id']]['vikor_rank'] = $v['ranking'];
         $altMap[$v['alt_id']]['vikor_kompromi'] = $v['is_kompromi'];
     }
     
+    $totalAlt = count($altMap);
     $gabungan = array_values($altMap);
     
-    // Sort combined primarily by VIKOR rank, then SAW rank
+    // Calculate Borda Score and Ranking
+    foreach ($gabungan as &$g) {
+        $rSaw = isset($g['saw_rank']) ? $g['saw_rank'] : $totalAlt;
+        $rVikor = isset($g['vikor_rank']) ? $g['vikor_rank'] : $totalAlt;
+        
+        $bordaSaw = ($totalAlt - $rSaw) + 1;
+        $bordaVikor = ($totalAlt - $rVikor) + 1;
+        
+        $g['borda_saw'] = $bordaSaw;
+        $g['borda_vikor'] = $bordaVikor;
+        $g['skor_borda'] = $bordaSaw + $bordaVikor;
+    }
+    unset($g);
+    
+    // Sort primarily by Borda Score (Descending), then VIKOR Rank (Ascending)
     usort($gabungan, function($a, $b) {
-        $rA = $a['vikor_rank'] ?? 9999;
-        $rB = $b['vikor_rank'] ?? 9999;
-        if ($rA === $rB) {
-            $sA = $a['saw_rank'] ?? 9999;
-            $sB = $b['saw_rank'] ?? 9999;
-            return $sA <=> $sB;
+        if ($a['skor_borda'] === $b['skor_borda']) {
+            $rA = $a['vikor_rank'] ?? 9999;
+            $rB = $b['vikor_rank'] ?? 9999;
+            return $rA <=> $rB;
         }
-        return $rA <=> $rB;
+        return $b['skor_borda'] <=> $a['skor_borda'];
     });
+    
+    // Assign new rank
+    $rank = 1;
+    foreach ($gabungan as &$g) {
+        $g['borda_rank'] = $rank++;
+    }
+    unset($g);
+
+    // Handle Save Borda
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['simpan_borda'])) {
+        $data_to_save = [];
+        foreach ($gabungan as $g) {
+            $data_to_save[] = [
+                'alternatif_id' => $g['alternatif_id'],
+                'skor_borda' => $g['skor_borda'],
+                'ranking' => $g['borda_rank']
+            ];
+        }
+        $evalModel->saveHasilAkhir($selectedPeriodeId, $data_to_save);
+        
+        $auth->logActivity($_SESSION['user_id'], 'INTEGRASI', "Menyimpan Hasil Integrasi SAW dan VIKOR (Borda)");
+        header("Location: perbandingan.php?msg=saved");
+        exit;
+    }
 }
 ?>
 
@@ -76,7 +117,21 @@ if ($selectedPeriodeId) {
 </div>
 
 
-<?php if (empty($saw_raw) || empty($vikor_raw)): ?>
+<?php if (isset($_GET['msg']) && $_GET['msg'] === 'saved'): ?>
+    <div class="alert alert-success"><i class="fas fa-check-circle"></i> Hasil Integrasi (Borda) berhasil disimpan! Anda sekarang dapat melakukan penyesuaian manual di menu Evaluasi.</div>
+<?php endif; ?>
+
+<?php if ($globalPeriodeId === 'all'): ?>
+    <div class="card" style="border-top: 4px solid var(--warning);">
+        <div class="card-body" style="text-align: center; padding: 40px 20px;">
+            <i class="fas fa-exclamation-triangle" style="font-size: 48px; color: var(--warning); margin-bottom: 20px;"></i>
+            <h3>Mode Semua Periode Aktif</h3>
+            <p style="color: var(--text-secondary); max-width: 600px; margin: 0 auto;">
+                Untuk melihat perbandingan hasil, silakan pilih <strong>satu periode spesifik</strong> melalui menu di pojok kanan atas layar.
+            </p>
+        </div>
+    </div>
+<?php elseif (empty($saw_raw) || empty($vikor_raw)): ?>
     <div class="alert alert-warning">
         <i class="fas fa-exclamation-triangle"></i> Data hasil perhitungan SAW atau VIKOR untuk periode ini belum disimpan ke database. 
         Silakan lakukan perhitungan pada menu SAW dan VIKOR lalu klik <strong>Simpan Hasil</strong>.
@@ -84,18 +139,29 @@ if ($selectedPeriodeId) {
 <?php else: ?>
     
     <div class="card">
-        <div class="card-header"><h3 class="card-title">Matriks Perbandingan Ranking</h3></div>
+        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+            <h3 class="card-title">Matriks Perbandingan & Integrasi Borda</h3>
+            <form method="POST">
+                <button type="submit" name="simpan_borda" class="btn btn-success">
+                    <i class="fas fa-save"></i> Simpan Hasil Integrasi
+                </button>
+            </form>
+        </div>
         <div class="card-body">
             <div class="table-responsive">
                 <table class="table table-bordered datatable">
                     <thead style="background: var(--bg-main);">
                         <tr>
                             <th style="vertical-align: middle;">Calon Penerima (Alternatif)</th>
-                            <th style="text-align: center; background: #DBEAFE;">Nilai (V) SAW</th>
+                            <th style="text-align: center; background: #DBEAFE; font-weight: bold;">Skor SAW</th>
                             <th style="text-align: center; background: #DBEAFE; font-weight: bold;">Rank SAW</th>
-                            <th style="text-align: center; background: #FEF08A;">Indeks (Q) VIKOR</th>
+                            <th style="text-align: center; background: #FEF08A; font-weight: bold;">Skor VIKOR (Q)</th>
                             <th style="text-align: center; background: #FEF08A; font-weight: bold;">Rank VIKOR</th>
-                            <th style="vertical-align: middle; text-align: center;">Selisih Ranking</th>
+                            <th style="vertical-align: middle; text-align: center;">Selisih Rank</th>
+                            <th style="text-align: center; background: #E0E7FF; font-weight: bold;">Poin Borda (dari SAW)</th>
+                            <th style="text-align: center; background: #FEF9C3; font-weight: bold;">Poin Borda (dari VIKOR)</th>
+                            <th style="text-align: center; background: #ECFDF5; font-weight: bold;">Total Skor Borda</th>
+                            <th style="text-align: center; background: #ECFDF5; font-weight: bold;">Ranking Integrasi (Final)</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -119,15 +185,19 @@ if ($selectedPeriodeId) {
                                 <?php endif; ?>
                             </td>
                             
-                            <td style="text-align: center;"><?= $hasSaw ? round($g['saw_val'], 5) : '-' ?></td>
+                            <td style="text-align: center;"><?= $hasSaw ? number_format($g['saw_val'], 4) : '-' ?></td>
                             <td style="text-align: center; font-weight: bold; font-size: 16px;"><?= $hasSaw ? $g['saw_rank'] : '-' ?></td>
-                            
-                            <td style="text-align: center;"><?= $hasVikor ? round($g['vikor_val'], 5) : '-' ?></td>
+                            <td style="text-align: center;"><?= $hasVikor ? number_format($g['vikor_val'], 4) : '-' ?></td>
                             <td style="text-align: center; font-weight: bold; font-size: 16px;"><?= $hasVikor ? $g['vikor_rank'] : '-' ?></td>
                             
                             <td style="text-align: center; font-weight: bold; color: <?= $diff > 0 ? 'red' : 'green' ?>;">
                                 <?= $diff ?>
                             </td>
+                            
+                            <td style="text-align: center; color: #4338CA;"><?= $g['borda_saw'] ?></td>
+                            <td style="text-align: center; color: #A16207;"><?= $g['borda_vikor'] ?></td>
+                            <td style="text-align: center; font-weight: bold; font-size: 16px; color: #047857;"><?= $g['skor_borda'] ?></td>
+                            <td style="text-align: center; font-weight: bold; font-size: 18px; color: #065F46; background: #F0FDF4; border-left: 2px solid #34D399;"><?= $g['borda_rank'] ?></td>
                         </tr>
                         <?php endforeach; ?>
                     </tbody>

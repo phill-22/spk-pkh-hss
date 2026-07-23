@@ -21,8 +21,8 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
-    // Auto dismiss alerts
-    const alerts = document.querySelectorAll('.alert');
+    // Auto dismiss success and danger alerts
+    const alerts = document.querySelectorAll('.alert-success, .alert-danger');
     if(alerts.length > 0) {
         setTimeout(() => {
             alerts.forEach(alert => {

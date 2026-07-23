@@ -13,16 +13,31 @@ class Alternatif {
      * Get all alternatif with periode info
      */
     public function getAll($periodeId = null, $search = null) {
-        $sql = "SELECT a.*, p.nama as periode_nama, p.bulan, p.tahun
+        $sql = "SELECT a.*, p.nama as periode_nama, p.bulan, p.tahun, v.status as verifikasi_status
                 FROM alternatif a
                 JOIN periode p ON a.periode_id = p.id
+                LEFT JOIN verifikasi v ON a.id = v.alternatif_id
                 WHERE 1=1";
         $params = [];
 
         if ($periodeId && $periodeId !== 'all') {
             $sql .= " AND a.periode_id = ?";
             $params[] = $periodeId;
+        } elseif ($periodeId === 'all') {
+            $sql .= " AND p.status = 'aktif'";
         }
+
+        // Filter by wilayah for petugas
+        if (isset($_SESSION['role']) && $_SESSION['role'] === 'petugas') {
+            if (!empty($_SESSION['wilayah'])) {
+                $sql .= " AND a.wilayah = ?";
+                $params[] = $_SESSION['wilayah'];
+            } else {
+                // If petugas has no wilayah set, they shouldn't see any data
+                $sql .= " AND 1=0";
+            }
+        }
+        
         if ($search) {
             $sql .= " AND (a.nama_kk LIKE ? OR a.nik LIKE ? OR a.alamat LIKE ?)";
             $searchTerm = "%$search%";
@@ -40,9 +55,10 @@ class Alternatif {
      */
     public function getById($id) {
         return $this->db->query(
-            "SELECT a.*, p.nama as periode_nama, p.bulan, p.tahun
+            "SELECT a.*, p.nama as periode_nama, p.bulan, p.tahun, v.status as verifikasi_status
              FROM alternatif a
              JOIN periode p ON a.periode_id = p.id
+             LEFT JOIN verifikasi v ON a.id = v.alternatif_id
              WHERE a.id = ?", [$id]
         )->fetch();
     }
@@ -51,8 +67,8 @@ class Alternatif {
      * Check if NIK already exists in the same periode
      */
     public function isNikExists($nik, $periodeId, $excludeId = null) {
-        $sql = "SELECT id FROM alternatif WHERE nik = ? AND periode_id = ?";
-        $params = [$nik, $periodeId];
+        $sql = "SELECT id FROM alternatif WHERE nik = ?";
+        $params = [$nik];
         if ($excludeId) {
             $sql .= " AND id != ?";
             $params[] = $excludeId;
@@ -64,13 +80,15 @@ class Alternatif {
      * Create new alternatif
      */
     public function create($data) {
-        $sql = "INSERT INTO alternatif (periode_id, nik, nama_kk, alamat, no_hp) VALUES (?, ?, ?, ?, ?)";
+        $sql = "INSERT INTO alternatif (periode_id, nik, nama_kk, alamat, no_hp, wilayah, desa) VALUES (?, ?, ?, ?, ?, ?, ?)";
         $this->db->query($sql, [
             $data['periode_id'],
             $data['nik'],
             $data['nama_kk'],
             $data['alamat'],
-            $data['no_hp'] ?? null
+            $data['no_hp'] ?? null,
+            $data['wilayah'] ?? null,
+            $data['desa'] ?? null
         ]);
         return $this->db->lastInsertId();
     }
@@ -79,15 +97,18 @@ class Alternatif {
      * Update alternatif
      */
     public function update($id, $data) {
-        $sql = "UPDATE alternatif SET periode_id=?, nik=?, nama_kk=?, alamat=?, no_hp=? WHERE id=?";
+        $sql = "UPDATE alternatif SET periode_id=?, nik=?, nama_kk=?, alamat=?, no_hp=?, wilayah=?, desa=? WHERE id=?";
         $this->db->query($sql, [
             $data['periode_id'],
             $data['nik'],
             $data['nama_kk'],
             $data['alamat'],
             $data['no_hp'] ?? null,
+            $data['wilayah'] ?? null,
+            $data['desa'] ?? null,
             $id
         ]);
+        return true;
     }
 
     /**

@@ -28,9 +28,54 @@ class Evaluasi {
     }
 
     /**
+     * Integrasi Borda
+     */
+    private function initHasilAkhirTable() {
+        $this->db->query("
+            CREATE TABLE IF NOT EXISTS `hasil_akhir` (
+              `id` int(11) NOT NULL AUTO_INCREMENT,
+              `periode_id` int(11) NOT NULL,
+              `alternatif_id` int(11) NOT NULL,
+              `skor_borda` int(11) NOT NULL,
+              `ranking` int(11) NOT NULL,
+              `created_at` timestamp NULL DEFAULT current_timestamp(),
+              PRIMARY KEY (`id`),
+              KEY `periode_id` (`periode_id`),
+              KEY `alternatif_id` (`alternatif_id`),
+              FOREIGN KEY (`periode_id`) REFERENCES `periode` (`id`) ON DELETE CASCADE,
+              FOREIGN KEY (`alternatif_id`) REFERENCES `alternatif` (`id`) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+        ");
+    }
+
+    public function getHasilAkhir($periodeId) {
+        $this->initHasilAkhirTable();
+        return $this->db->query(
+            "SELECT ha.*, a.nama_kk, a.nik 
+             FROM hasil_akhir ha
+             JOIN alternatif a ON ha.alternatif_id = a.id
+             WHERE ha.periode_id = ?
+             ORDER BY ha.ranking ASC",
+            [$periodeId]
+        )->fetchAll();
+    }
+
+    public function saveHasilAkhir($periodeId, $data) {
+        $this->initHasilAkhirTable();
+        $this->db->query("DELETE FROM hasil_akhir WHERE periode_id = ?", [$periodeId]);
+        
+        foreach ($data as $row) {
+            $this->db->query(
+                "INSERT INTO hasil_akhir (periode_id, alternatif_id, skor_borda, ranking) VALUES (?, ?, ?, ?)",
+                [$periodeId, $row['alternatif_id'], $row['skor_borda'], $row['ranking']]
+            );
+        }
+    }
+
+    /**
      * Save/update manual data for a single alternatif
      */
-    public function saveDataManual($periodeId, $alternatifId, $rankingManual) {
+    public function saveStatusKuota($periodeId, $alternatifId, $statusKuota, $rankingManual = 0) {
         $check = $this->db->query(
             "SELECT id FROM data_manual WHERE periode_id = ? AND alternatif_id = ?",
             [$periodeId, $alternatifId]
@@ -38,23 +83,27 @@ class Evaluasi {
 
         if ($check) {
             $this->db->query(
-                "UPDATE data_manual SET ranking_manual = ? WHERE id = ?",
-                [$rankingManual, $check['id']]
+                "UPDATE data_manual SET status_kuota = ?, ranking_manual = ? WHERE id = ?",
+                [$statusKuota, $rankingManual, $check['id']]
             );
         } else {
             $this->db->query(
-                "INSERT INTO data_manual (periode_id, alternatif_id, ranking_manual) VALUES (?, ?, ?)",
-                [$periodeId, $alternatifId, $rankingManual]
+                "INSERT INTO data_manual (periode_id, alternatif_id, status_kuota, ranking_manual) VALUES (?, ?, ?, ?)",
+                [$periodeId, $alternatifId, $statusKuota, $rankingManual]
             );
         }
     }
 
-    public function saveBulkManual($periodeId, $data) {
-        foreach ($data as $row) {
-            $this->db->query(
-                "INSERT INTO data_manual (periode_id, alternatif_id, ranking_manual) VALUES (?, ?, ?)",
-                [$periodeId, $row['alternatif_id'], $row['ranking']]
-            );
+    public function setAllKuota($periodeId, $alternatifIds) {
+        $bordaRanks = $this->getBordaRankings($periodeId);
+        
+        // Reset all to 0 first
+        $this->db->query("UPDATE data_manual SET status_kuota = 0, ranking_manual = 0 WHERE periode_id = ?", [$periodeId]);
+        
+        // Ensure records exist for these ids and set to 1
+        foreach ($alternatifIds as $altId) {
+            $rank = $bordaRanks[$altId] ?? 0;
+            $this->saveStatusKuota($periodeId, $altId, 1, $rank);
         }
     }
 
@@ -120,51 +169,45 @@ class Evaluasi {
     }
 
     /**
-     * Get Manual rankings indexed by alternatif_id
+     * Get Borda results indexed by alternatif_id
      */
-    private function getManualRankings($periodeId) {
+    private function getBordaRankings($periodeId) {
         $rows = $this->db->query(
-            "SELECT alternatif_id, ranking_manual FROM data_manual WHERE periode_id = ? ORDER BY ranking_manual ASC",
+            "SELECT alternatif_id, ranking FROM hasil_akhir WHERE periode_id = ? ORDER BY ranking ASC",
             [$periodeId]
         )->fetchAll();
 
         $map = [];
         foreach ($rows as $r) {
-            $map[$r['alternatif_id']] = (int)$r['ranking_manual'];
+            $map[$r['alternatif_id']] = (int)$r['ranking'];
         }
         return $map;
     }
 
     /**
-     * Calculate Exact Match Percentage
-     * Percentage of alternatives that have the exact same ranking
+     * Get Manual Quota (status_kuota = 1)
      */
-    private function exactMatch($systemRankings, $manualRankings) {
-        $commonIds = array_intersect_key($systemRankings, $manualRankings);
-        if (empty($commonIds)) return 0;
+    public function getManualKuota($periodeId) {
+        $rows = $this->db->query(
+            "SELECT alternatif_id FROM data_manual WHERE periode_id = ? AND status_kuota = 1",
+            [$periodeId]
+        )->fetchAll();
 
-        $matchCount = 0;
-        foreach ($commonIds as $altId => $sysRank) {
-            if ($sysRank === $manualRankings[$altId]) {
-                $matchCount++;
-            }
+        $map = [];
+        foreach ($rows as $r) {
+            $map[] = (int)$r['alternatif_id'];
         }
-
-        return round(($matchCount / count($commonIds)) * 100, 2);
+        return $map;
     }
 
     /**
      * Calculate Top-N Match Percentage
-     * What percentage of the top-N in system ranking also appear in the top-N of manual ranking
+     * What percentage of the top-N in system ranking also appear in the manual quota
      */
-    private function topNMatch($systemRankings, $manualRankings, $n = null) {
-        if (empty($systemRankings) || empty($manualRankings)) return 0;
+    private function topNMatch($systemRankings, $manualQuotaIds) {
+        if (empty($systemRankings) || empty($manualQuotaIds)) return 0;
 
-        // Default N = half of the alternatives or at minimum 3
-        if ($n === null) {
-            $n = max(3, intval(count($manualRankings) / 2));
-        }
-        $n = min($n, count($systemRankings), count($manualRankings));
+        $n = count($manualQuotaIds);
 
         // Get top N alt_ids from system
         $sysTopN = [];
@@ -174,61 +217,29 @@ class Evaluasi {
             }
         }
 
-        // Get top N alt_ids from manual
-        $manTopN = [];
-        foreach ($manualRankings as $altId => $rank) {
-            if ($rank <= $n) {
-                $manTopN[] = $altId;
-            }
-        }
-
-        if (empty($manTopN)) return 0;
-
-        $overlap = count(array_intersect($sysTopN, $manTopN));
-        return round(($overlap / count($manTopN)) * 100, 2);
+        $overlap = count(array_intersect($sysTopN, $manualQuotaIds));
+        return round(($overlap / $n) * 100, 2);
     }
 
     /**
-     * Calculate Spearman Rank Correlation Coefficient (ρ)
-     * Formula: ρ = 1 - (6 × Σdi²) / (n × (n² - 1))
-     * Range: -1 to +1 (1 = perfect positive correlation)
-     */
-    private function spearmanCorrelation($systemRankings, $manualRankings) {
-        $commonIds = array_keys(array_intersect_key($systemRankings, $manualRankings));
-        $n = count($commonIds);
-
-        if ($n < 2) return 0;
-
-        $sumD2 = 0;
-        foreach ($commonIds as $altId) {
-            $d = $systemRankings[$altId] - $manualRankings[$altId];
-            $sumD2 += $d * $d;
-        }
-
-        $rho = 1 - (6 * $sumD2) / ($n * ($n * $n - 1));
-        return round($rho, 4);
-    }
-
-    /**
-     * Run full evaluation for a method (SAW or VIKOR) against manual data
+     * Run full evaluation for a method (SAW, VIKOR, BORDA) against manual data
      */
     public function evaluate($periodeId, $metode = 'SAW') {
-        $manualRankings = $this->getManualRankings($periodeId);
-        if (empty($manualRankings)) return null;
+        $manualQuotaIds = $this->getManualKuota($periodeId);
+        if (empty($manualQuotaIds)) return null;
 
         if ($metode === 'SAW') {
             $systemRankings = $this->getSawRankings($periodeId);
-        } else {
+        } else if ($metode === 'VIKOR') {
             $systemRankings = $this->getVikorRankings($periodeId);
+        } else {
+            $systemRankings = $this->getBordaRankings($periodeId);
         }
 
         if (empty($systemRankings)) return null;
 
-        $topN = max(3, intval(count($manualRankings) / 2));
-
-        $exactMatchPct = $this->exactMatch($systemRankings, $manualRankings);
-        $topNMatchPct = $this->topNMatch($systemRankings, $manualRankings, $topN);
-        $spearman = $this->spearmanCorrelation($systemRankings, $manualRankings);
+        $topN = count($manualQuotaIds);
+        $topNMatchPct = $this->topNMatch($systemRankings, $manualQuotaIds);
 
         // Build detail comparison table
         $detail = [];
@@ -241,36 +252,26 @@ class Evaluasi {
             $nameMap[$a['id']] = $a['nama_kk'];
         }
 
-        $allIds = array_unique(array_merge(array_keys($systemRankings), array_keys($manualRankings)));
+        $allIds = array_keys($systemRankings);
         foreach ($allIds as $altId) {
             $sysRank = $systemRankings[$altId] ?? null;
-            $manRank = $manualRankings[$altId] ?? null;
+            $inManualQuota = in_array($altId, $manualQuotaIds);
+            
             $detail[] = [
                 'alternatif_id' => $altId,
                 'nama_kk' => $nameMap[$altId] ?? '(unknown)',
                 'system_rank' => $sysRank,
-                'manual_rank' => $manRank,
-                'diff' => ($sysRank !== null && $manRank !== null) ? abs($sysRank - $manRank) : null,
-                'match' => ($sysRank !== null && $manRank !== null && $sysRank === $manRank)
+                'status_kuota' => $inManualQuota ? 1 : 0,
+                'match' => ($sysRank !== null && $sysRank <= $topN && $inManualQuota)
             ];
         }
 
-        // Sort by manual rank
-        usort($detail, function($a, $b) {
-            $ra = $a['manual_rank'] ?? 9999;
-            $rb = $b['manual_rank'] ?? 9999;
-            return $ra <=> $rb;
-        });
-
         return [
             'metode' => $metode,
-            'exact_match_pct' => $exactMatchPct,
             'top_n_match_pct' => $topNMatchPct,
             'top_n_value' => $topN,
-            'spearman' => $spearman,
             'total_system' => count($systemRankings),
-            'total_manual' => count($manualRankings),
-            'total_common' => count(array_intersect_key($systemRankings, $manualRankings)),
+            'total_manual_kuota' => $topN,
             'detail' => $detail
         ];
     }
@@ -279,31 +280,40 @@ class Evaluasi {
      * Run evaluation for both methods and save results to database
      */
     public function evaluateAndSave($periodeId) {
+        $this->db->query("DELETE FROM evaluasi WHERE periode_id = ?", [$periodeId]);
+
         $resultSaw = $this->evaluate($periodeId, 'SAW');
         $resultVikor = $this->evaluate($periodeId, 'VIKOR');
-
-        // Clear old evaluations
-        $this->db->query("DELETE FROM evaluasi WHERE periode_id = ?", [$periodeId]);
+        $resultBorda = $this->evaluate($periodeId, 'BORDA');
 
         if ($resultSaw) {
             $this->db->query(
                 "INSERT INTO evaluasi (periode_id, metode, exact_match_pct, top_n_match_pct, spearman_correlation)
-                 VALUES (?, 'SAW', ?, ?, ?)",
-                [$periodeId, $resultSaw['exact_match_pct'], $resultSaw['top_n_match_pct'], $resultSaw['spearman']]
+                 VALUES (?, 'SAW', 0, ?, 0)",
+                [$periodeId, $resultSaw['top_n_match_pct']]
             );
         }
 
         if ($resultVikor) {
             $this->db->query(
                 "INSERT INTO evaluasi (periode_id, metode, exact_match_pct, top_n_match_pct, spearman_correlation)
-                 VALUES (?, 'VIKOR', ?, ?, ?)",
-                [$periodeId, $resultVikor['exact_match_pct'], $resultVikor['top_n_match_pct'], $resultVikor['spearman']]
+                 VALUES (?, 'VIKOR', 0, ?, 0)",
+                [$periodeId, $resultVikor['top_n_match_pct']]
+            );
+        }
+        
+        if ($resultBorda) {
+            $this->db->query(
+                "INSERT INTO evaluasi (periode_id, metode, exact_match_pct, top_n_match_pct, spearman_correlation)
+                 VALUES (?, 'BORDA', 0, ?, 0)",
+                [$periodeId, $resultBorda['top_n_match_pct']]
             );
         }
 
         return [
             'SAW' => $resultSaw,
-            'VIKOR' => $resultVikor
+            'VIKOR' => $resultVikor,
+            'BORDA' => $resultBorda
         ];
     }
 
@@ -317,21 +327,25 @@ class Evaluasi {
         )->fetchAll();
     }
 
+
+
     /**
      * Get list of alternatif for a periode (for manual data input form)
      */
     public function getAlternatifForPeriode($periodeId) {
         $alts = $this->db->query(
             "SELECT a.id, a.nik, a.nama_kk, 
-                    dm.ranking_manual,
+                    dm.status_kuota,
                     hs.ranking as ranking_saw,
-                    hv.ranking as ranking_vikor
+                    hv.ranking as ranking_vikor,
+                    ha.ranking as ranking_akhir
              FROM alternatif a
              LEFT JOIN data_manual dm ON a.id = dm.alternatif_id AND dm.periode_id = a.periode_id
              LEFT JOIN hasil_saw hs ON a.id = hs.alternatif_id AND hs.periode_id = a.periode_id
              LEFT JOIN hasil_vikor hv ON a.id = hv.alternatif_id AND hv.periode_id = a.periode_id
+             LEFT JOIN hasil_akhir ha ON a.id = ha.alternatif_id AND ha.periode_id = a.periode_id
              WHERE a.periode_id = ?
-             ORDER BY COALESCE(dm.ranking_manual, hs.ranking, 9999) ASC, a.nama_kk ASC",
+             ORDER BY ha.ranking ASC, hs.ranking ASC, a.nama_kk ASC",
             [$periodeId]
         )->fetchAll();
 
@@ -341,7 +355,7 @@ class Evaluasi {
             
             // Get raw criteria data
             $raws = $this->db->query(
-                "SELECT na.alternatif_id, k.nama, na.raw_data 
+                "SELECT na.alternatif_id, k.nama, na.raw_data, k.tipe_input 
                  FROM nilai_alternatif na
                  JOIN kriteria k ON na.kriteria_id = k.id
                  WHERE na.alternatif_id IN ($placeholders)
@@ -351,35 +365,18 @@ class Evaluasi {
             
             $rawMap = [];
             foreach ($raws as $r) {
-                $rawMap[$r['alternatif_id']][] = $r['nama'] . ': ' . $r['raw_data'];
+                $val = $r['raw_data'];
+                if ($r['tipe_input'] === 'rupiah' && is_numeric($val)) {
+                    $val = 'Rp ' . number_format((float)$val, 0, ',', '.');
+                } elseif ($r['tipe_input'] === 'angka' && is_numeric($val)) {
+                    $val = number_format((float)$val, 0, ',', '.'); // use formatting for thousands
+                }
+                $rawMap[$r['alternatif_id']][] = $r['nama'] . ': ' . $val;
             }
             
-            // Assign data and calculate recommendation score
+            // Assign data
             foreach ($alts as &$alt) {
                 $alt['info_kriteria'] = isset($rawMap[$alt['id']]) ? $rawMap[$alt['id']] : [];
-                
-                $saw = $alt['ranking_saw'] ?? 999;
-                $vikor = $alt['ranking_vikor'] ?? 999;
-                $alt['total_rank_score'] = $saw + $vikor;
-            }
-            
-            // Sort by score to generate recommendation rank
-            $temp = $alts;
-            usort($temp, function($a, $b) {
-                if ($a['total_rank_score'] == $b['total_rank_score']) {
-                    return ($a['ranking_saw'] ?? 999) <=> ($b['ranking_saw'] ?? 999);
-                }
-                return $a['total_rank_score'] <=> $b['total_rank_score'];
-            });
-            
-            $recRankMap = [];
-            $rank = 1;
-            foreach ($temp as $t) {
-                $recRankMap[$t['id']] = $rank++;
-            }
-            
-            foreach ($alts as &$alt) {
-                $alt['rekomendasi_rank'] = $recRankMap[$alt['id']];
             }
         }
         

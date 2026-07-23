@@ -194,17 +194,101 @@ class Laporan {
     }
 
     // ==========================================
+    
+    public function getDataDemografiDesa($periodeId) {
+        return $this->db->query(
+            "SELECT k.nama as kecamatan, d.nama as desa, 
+                    COUNT(a.id) as total_calon,
+                    COALESCE(SUM(CASE WHEN v.status = 'disetujui' THEN 1 ELSE 0 END), 0) as total_diterima,
+                    COALESCE(SUM(CASE WHEN v.status = 'ditolak' THEN 1 ELSE 0 END), 0) as total_ditolak
+             FROM wilayah_desa d
+             JOIN wilayah_kecamatan k ON d.kecamatan_id = k.id
+             LEFT JOIN alternatif a ON a.desa = d.nama AND a.wilayah = k.nama AND a.periode_id = ?
+             LEFT JOIN verifikasi v ON a.id = v.alternatif_id AND v.periode_id = a.periode_id
+             GROUP BY k.id, d.id
+             ORDER BY k.nama ASC, d.nama ASC", [$periodeId]
+        )->fetchAll();
+    }
+
+
+    public function generateLaporanDemografiDesa($periodeId) {
+        $periode = $this->db->query("SELECT * FROM periode WHERE id = ?", [$periodeId])->fetch();
+        if (!$periode) throw new Exception("Periode tidak valid");
+        $data = $this->getDataDemografiDesa($periodeId);
+
+        $html = $this->getKopSurat($periode);
+        $html .= '<div class="judul-laporan">
+                    <h3>LAPORAN DEMOGRAFI CALON PENERIMA PER WILAYAH</h3>
+                    <p>Periode: ' . $this->namaBulan($periode['bulan']) . ' ' . $periode['tahun'] . '</p>
+                  </div>';
+                  
+        $html .= '<table class="data">
+                    <thead>
+                        <tr>
+                            <th width="5%">No</th>
+                            <th width="25%">Kecamatan</th>
+                            <th width="25%">Desa/Kelurahan</th>
+                            <th width="15%">Total Calon</th>
+                            <th width="15%">Diterima</th>
+                            <th width="15%">Ditolak</th>
+                        </tr>
+                    </thead>
+                    <tbody>';
+        
+        $totalCalon = 0; $totalDiterima = 0; $totalDitolak = 0;
+        foreach ($data as $i => $row) {
+            $totalCalon += $row['total_calon'];
+            $totalDiterima += $row['total_diterima'];
+            $totalDitolak += $row['total_ditolak'];
+            
+            $html .= '<tr>
+                        <td class="center">' . ($i + 1) . '</td>
+                        <td>' . htmlspecialchars($row['kecamatan'] ?? '-') . '</td>
+                        <td>' . htmlspecialchars($row['desa'] ?? '-') . '</td>
+                        <td class="center">' . $row['total_calon'] . '</td>
+                        <td class="center">' . $row['total_diterima'] . '</td>
+                        <td class="center">' . $row['total_ditolak'] . '</td>
+                      </tr>';
+        }
+
+        $html .= '</tbody>
+                  <tfoot>
+                    <tr>
+                        <th colspan="3" class="right">TOTAL</th>
+                        <th class="center">' . $totalCalon . '</th>
+                        <th class="center">' . $totalDiterima . '</th>
+                        <th class="center">' . $totalDitolak . '</th>
+                    </tr>
+                  </tfoot>
+                  </table>';
+                  
+        $html .= $this->getTandaTangan($periode);
+        $html .= $this->getFooterInfo();
+        return $html;
+    }
+
+    // ==========================================
     // HTML GENERATORS
     // ==========================================
 
     private function getKopSurat($periodeInfo) {
+        $logoPath = __DIR__ . '/../assets/img/logo-hss.png';
+        // Base64 encode the logo to ensure Dompdf loads it without network issues
+        $logoData = '';
+        if (file_exists($logoPath)) {
+            $type = pathinfo($logoPath, PATHINFO_EXTENSION);
+            $data = file_get_contents($logoPath);
+            $logoData = 'data:image/' . $type . ';base64,' . base64_encode($data);
+        }
+
         return '
         <style>
             body { font-family: "Times New Roman", serif; font-size: 12pt; color: #222; line-height: 1.5; }
-            .kop-surat { text-align: center; border-bottom: 3px double #333; padding-bottom: 10px; margin-bottom: 20px; }
-            .kop-surat h2 { margin: 0; font-size: 16pt; text-transform: uppercase; letter-spacing: 1px; }
-            .kop-surat h3 { margin: 0; font-size: 13pt; text-transform: uppercase; font-weight: 600; }
-            .kop-surat p { margin: 2px 0; font-size: 10pt; color: #555; }
+            .kop-surat-table { width: 100%; border-bottom: 4px double #000; padding-bottom: 5px; margin-bottom: 20px; }
+            .kop-surat-table td { vertical-align: middle; }
+            .kop-surat-table h2 { margin: 0; font-size: 14pt; text-transform: uppercase; font-weight: normal; font-family: "Times New Roman", serif; letter-spacing: 1px; }
+            .kop-surat-table h3 { margin: 0; font-size: 16pt; text-transform: uppercase; font-weight: bold; font-family: "Times New Roman", serif; letter-spacing: 1px; }
+            .kop-surat-table p { margin: 2px 0; font-size: 10pt; color: #000; font-family: "Times New Roman", serif; }
             .judul-laporan { text-align: center; margin: 20px 0; }
             .judul-laporan h3 { text-decoration: underline; margin: 0; font-size: 14pt; }
             .judul-laporan p { font-size: 11pt; margin: 5px 0 0; }
@@ -223,12 +307,20 @@ class Laporan {
             .badge-tidak { background: #FFCDD2; color: #C62828; padding: 2px 8px; border-radius: 4px; font-size: 9pt; }
             .highlight { background-color: #FFFDE7; }
         </style>
-        <div class="kop-surat">
-            <h2>Pemerintah Kabupaten Hulu Sungai Selatan</h2>
-            <h3>Dinas Sosial</h3>
-            <p>Jl. Brigjen H. Hasan Basry No. 5 Kandangan, Kalimantan Selatan</p>
-            <p>Telp. (0517) 21059 | Email: dinsos@hulusungaiselatan.go.id</p>
-        </div>';
+        <table class="kop-surat-table">
+            <tr>
+                <td style="width: 15%; text-align: center; vertical-align: middle;">
+                    ' . ($logoData ? '<img src="' . $logoData . '" style="width: 80px; height: auto;">' : '') . '
+                </td>
+                <td style="width: 70%; text-align: center; line-height: 1.15; vertical-align: middle;">
+                    <h2>Pemerintah Kabupaten Hulu Sungai Selatan</h2>
+                    <h3>Dinas Sosial</h3>
+                    <p>Jalan Kamboja Nomor 3 Kandangan 71212</p>
+                    <p>Telp/Fax 0517 21123</p>
+                </td>
+                <td style="width: 15%;">&nbsp;</td>
+            </tr>
+        </table>';
     }
 
     private function getBaseHtml($periodeInfo, $title) {
@@ -257,7 +349,7 @@ class Laporan {
         $hasilSAW = $sawModel->calculate($periodeId);
         
         $kriteria = $this->db->query(
-            "SELECT id, kode, nama, tipe, bobot, ranking as rank_roc
+            "SELECT id, kode, nama, tipe, bobot, ranking
              FROM kriteria WHERE periode_id = ? AND status = 'aktif' ORDER BY ranking ASC",
             [$periodeId]
         )->fetchAll();
@@ -268,7 +360,7 @@ class Laporan {
         $html .= '<table class="data"><thead><tr><th>No</th><th>Kode</th><th>Kriteria</th><th>Tipe</th><th>Ranking</th><th>Bobot (W)</th></tr></thead><tbody>';
         $no = 1;
         foreach ($kriteria as $k) {
-            $html .= '<tr><td class="center">' . $no++ . '</td><td class="center">' . htmlspecialchars($k['kode']) . '</td><td>' . htmlspecialchars($k['nama']) . '</td><td class="center">' . ucfirst($k['tipe']) . '</td><td class="center">' . $k['rank_roc'] . '</td><td class="center">' . number_format($k['bobot'], 6) . '</td></tr>';
+            $html .= '<tr><td class="center">' . $no++ . '</td><td class="center">' . htmlspecialchars($k['kode']) . '</td><td>' . htmlspecialchars($k['nama']) . '</td><td class="center">' . ucfirst($k['tipe']) . '</td><td class="center">' . number_format($k['bobot'], 6) . '</td></tr>';
         }
         $html .= '</tbody></table>';
 
@@ -325,7 +417,7 @@ class Laporan {
         $html .= '<table class="data"><thead><tr><th>No</th><th>Kode</th><th>Kriteria</th><th>Tipe</th><th>Ranking</th><th>Bobot (W)</th></tr></thead><tbody>';
         $no = 1;
         foreach ($data['kriteria'] as $k) {
-            $html .= '<tr><td class="center">' . $no++ . '</td><td class="center">' . htmlspecialchars($k['kode']) . '</td><td>' . htmlspecialchars($k['nama']) . '</td><td class="center">' . ucfirst($k['tipe']) . '</td><td class="center">' . $k['rank_roc'] . '</td><td class="center">' . number_format($k['bobot'], 6) . '</td></tr>';
+            $html .= '<tr><td class="center">' . $no++ . '</td><td class="center">' . htmlspecialchars($k['kode']) . '</td><td>' . htmlspecialchars($k['nama']) . '</td><td class="center">' . ucfirst($k['tipe']) . '</td><td class="center">' . number_format($k['bobot'], 6) . '</td></tr>';
         }
         $html .= '</tbody></table>';
 
@@ -366,9 +458,9 @@ class Laporan {
         if (empty($evaluasi)) {
             $html .= '<p style="text-align:center; color: #888;">Belum ada data evaluasi untuk periode ini.</p>';
         } else {
-            $html .= '<table class="data"><thead><tr><th>Metode SPK</th><th>Exact Match (%)</th><th>Top-N Match (%)</th><th>Spearman Correlation (ρ)</th><th>Tanggal Kalkulasi</th></tr></thead><tbody>';
+            $html .= '<table class="data"><thead><tr><th>Metode SPK</th><th>Exact Match (%)</th><th>Top-N Match (%)</th><th>Tanggal Kalkulasi</th></tr></thead><tbody>';
             foreach ($evaluasi as $e) {
-                $html .= '<tr><td class="center"><strong>' . $e['metode'] . '</strong></td><td class="center">' . number_format($e['exact_match_pct'], 2) . '%</td><td class="center">' . number_format($e['top_n_match_pct'], 2) . '%</td><td class="center">' . number_format($e['spearman_correlation'], 4) . '</td><td class="center">' . date('d/m/Y H:i', strtotime($e['calculated_at'])) . '</td></tr>';
+                $html .= '<tr><td class="center"><strong>' . $e['metode'] . '</strong></td><td class="center">' . number_format($e['exact_match_pct'], 2) . '%</td><td class="center">' . number_format($e['top_n_match_pct'], 2) . '%</td><td class="center">' . date('d/m/Y H:i', strtotime($e['calculated_at'])) . '</td></tr>';
             }
             $html .= '</tbody></table>';
         }
@@ -425,8 +517,8 @@ class Laporan {
         $html .= '<p>Pada hari ini, ' . $today . ', kami yang bertanda tangan di bawah ini menyatakan bahwa:</p>';
         $html .= '<ol style="font-size: 11pt; line-height: 2;">';
         $html .= '<li>Telah dilaksanakan proses seleksi calon penerima bantuan Program Keluarga Harapan (PKH) untuk periode ' . $bulanNama . ' ' . $periodeInfo['tahun'] . '.</li>';
-        $html .= '<li>Proses seleksi menggunakan <strong>Sistem Pendukung Keputusan (SPK)</strong> dengan metode <strong>Simple Additive Weighting (SAW)</strong> dan <strong>VIKOR</strong> serta pembobotan kriteria menggunakan metode <strong>Rank Order Centroid (ROC)</strong>.</li>';
-        $html .= '<li>Total calon penerima yang dievaluasi: <strong>' . $data['stats']['total'] . '</strong> keluarga.</li>';
+        $html .= '<li>Proses seleksi menggunakan <strong>Sistem Pendukung Keputusan (SPK)</strong> dengan metode <strong>Simple Additive Weighting (SAW)</strong> dan <strong>VIKOR</strong>.</li>';
+        $html .= '<li>Batas penerimaan (kuota) ditetapkan sebesar <strong>50%</strong> dari total calon penerima yang diverifikasi, atau minimal 3 orang.</li>';
         $html .= '<li>Hasil verifikasi oleh Pimpinan:';
         $html .= '<ul>';
         $html .= '<li>Disetujui: <strong>' . ($data['stats']['disetujui'] ?? 0) . '</strong> keluarga</li>';
@@ -434,8 +526,15 @@ class Laporan {
         $html .= '<li>Survei Ulang: <strong>' . ($data['stats']['survei_ulang'] ?? 0) . '</strong> keluarga</li>';
         $html .= '</ul></li>';
         $html .= '</ol>';
+        
+        $html .= '<p style="margin-top: 15px;">Demikian berita acara ini dibuat untuk dipergunakan sebagaimana mestinya.</p>';
+
+        // Tanda tangan pimpinan di halaman pertama
+        $html .= $this->getTandaTangan($periodeInfo);
 
         if (!empty($data['disetujui'])) {
+            $html .= '<div style="page-break-before: always;"></div>'; // Lampiran di halaman berikutnya
+            $html .= '<h4>LAMPIRAN BERITA ACARA</h4>';
             $html .= '<p><strong>Daftar Penerima yang Disetujui:</strong></p>';
             $html .= '<table class="data"><thead><tr><th>No</th><th>NIK</th><th>Nama Kepala Keluarga</th><th>Alamat</th></tr></thead><tbody>';
             $no = 1;
@@ -445,9 +544,10 @@ class Laporan {
             $html .= '</tbody></table>';
         }
 
-        $html .= '<p style="margin-top: 15px;">Demikian berita acara ini dibuat untuk dipergunakan sebagaimana mestinya.</p>';
-
-        return $html . $this->endBaseHtml($periodeInfo);
+        $html .= $this->getFooterInfo();
+        $html .= '</body></html>';
+        
+        return $html;
     }
     
     // NEW REPORTS HTML GENERATORS
@@ -606,17 +706,24 @@ class Laporan {
      * Tanda tangan section
      */
     private function getTandaTangan($periodeInfo) {
+        $pimpinan = $this->db->query("SELECT nama_lengkap, nip, jabatan FROM users WHERE role = 'pimpinan' LIMIT 1")->fetch();
+        $jabatan = !empty($pimpinan['jabatan']) ? $pimpinan['jabatan'] : 'Kepala Dinas Sosial';
+        $nama = !empty($pimpinan['nama_lengkap']) ? $pimpinan['nama_lengkap'] : '...................................';
+        $nip = !empty($pimpinan['nip']) ? $pimpinan['nip'] : '....................................';
+
         $bulanNama = $this->namaBulan($periodeInfo['bulan'] ?? date('n'));
         $html = '<div class="ttd-section">';
         $html .= '<table class="ttd-table"><tr>';
         $html .= '<td width="50%"></td>';
         $html .= '<td width="50%">';
         $html .= 'Kandangan, ' . date('d') . ' ' . $bulanNama . ' ' . date('Y') . '<br>';
-        $html .= '<strong>Kepala Dinas Sosial</strong><br>';
-        $html .= '<strong>Kab. Hulu Sungai Selatan</strong>';
+        $html .= '<strong>' . htmlspecialchars($jabatan) . '</strong><br>';
+        if (stripos($jabatan, 'Kab.') === false && stripos($jabatan, 'Kabupaten') === false) {
+            $html .= '<strong>Kab. Hulu Sungai Selatan</strong>';
+        }
         $html .= '<div class="ttd-space"></div>';
-        $html .= '<strong><u>...................................</u></strong><br>';
-        $html .= 'NIP. ....................................';
+        $html .= '<strong><u>' . htmlspecialchars($nama) . '</u></strong><br>';
+        $html .= 'NIP. ' . htmlspecialchars($nip);
         $html .= '</td>';
         $html .= '</tr></table>';
         $html .= '</div>';
@@ -685,5 +792,482 @@ class Laporan {
             echo '</body></html>';
             exit;
         }
+    }
+
+    // ==========================================
+    // NEW REPORTS ADDED FOR 10 DISTINCT REPORTS
+    // ==========================================
+
+    public function generateLaporanNilaiMentah($periodeId) {
+        $periodeInfo = $this->getPeriodeInfo($periodeId);
+        $data = $this->getDataMatriksAwal($periodeId);
+        $html = $this->getBaseHtml($periodeInfo, 'LAPORAN LAPANGAN');
+        
+        $html .= '<table class="data"><thead><tr><th style="vertical-align:middle; width:30px;">No</th><th style="vertical-align:middle; width:20%;">Nama Kepala Keluarga</th>';
+        foreach ($data['kriteria'] as $k) {
+            $html .= '<th class="center" style="font-size:9pt;">' . htmlspecialchars($k['nama']) . '</th>';
+        }
+        $html .= '</tr></thead><tbody>';
+        
+        $no = 1;
+        foreach ($data['alternatif'] as $alt) {
+            $html .= '<tr><td class="center">'.$no++.'</td><td>'.htmlspecialchars($alt['nama_kk']).'</td>';
+            foreach ($data['kriteria'] as $k) {
+                $cell = $data['matriks'][$alt['id']][$k['id']] ?? null;
+                $val = $cell ? ($cell['raw_data'] ?: $cell['nilai']) : '-';
+                if ($k['tipe_input'] == 'rupiah' && is_numeric($val)) {
+                    $val = 'Rp ' . number_format((float)$val, 0, ',', '.');
+                }
+                $html .= '<td class="center">' . htmlspecialchars($val) . '</td>';
+            }
+            $html .= '</tr>';
+        }
+        
+        $html .= '</tbody></table>';
+        return $html . $this->endBaseHtml($periodeInfo);
+    }
+
+    public function generateLaporanMatriksKonversi($periodeId) {
+        $periodeInfo = $this->getPeriodeInfo($periodeId);
+        $data = $this->getDataMatriksAwal($periodeId);
+        $html = $this->getBaseHtml($periodeInfo, 'LAPORAN HASIL KONVERSI NILAI (MATRIKS KEPUTUSAN)');
+        
+        $html .= '<table class="data"><thead><tr><th rowspan="2" style="vertical-align:middle;">No</th><th rowspan="2" style="vertical-align:middle; width:20%;">Nama Kepala Keluarga</th>';
+        foreach ($data['kriteria'] as $k) {
+            $html .= '<th class="center">' . htmlspecialchars($k['kode']) . '</th>';
+        }
+        $html .= '</tr><tr>';
+        foreach ($data['kriteria'] as $k) {
+            $html .= '<th class="center" style="font-size:8pt; font-weight:normal; color:#555;">' . htmlspecialchars($k['nama']) . '</th>';
+        }
+        $html .= '</tr></thead><tbody>';
+        
+        $no = 1;
+        foreach ($data['alternatif'] as $alt) {
+            $html .= '<tr><td class="center">'.$no++.'</td><td>'.htmlspecialchars($alt['nama_kk']).'</td>';
+            foreach ($data['kriteria'] as $k) {
+                $cell = $data['matriks'][$alt['id']][$k['id']] ?? null;
+                $html .= '<td class="center">' . ($cell ? $cell['nilai'] : '-') . '</td>';
+            }
+            $html .= '</tr>';
+        }
+        
+        $html .= '</tbody></table>';
+        return $html . $this->endBaseHtml($periodeInfo);
+    }
+
+    public function generateLaporanNormalisasi($periodeId) {
+        $periodeInfo = $this->getPeriodeInfo($periodeId);
+        
+        // Use SAW normalisasi logic to fetch data
+        $kriteria = $this->db->query("SELECT id, kode, nama, tipe FROM kriteria WHERE periode_id = ? AND status = 'aktif' ORDER BY ranking ASC", [$periodeId])->fetchAll();
+        $alternatif = $this->db->query("SELECT id, nama_kk FROM alternatif WHERE periode_id = ? ORDER BY nama_kk ASC", [$periodeId])->fetchAll();
+        
+        $matriks = [];
+        $minMax = [];
+        foreach ($kriteria as $k) {
+            $minMax[$k['id']] = ['min' => 999999, 'max' => -999999];
+        }
+        
+        $nilaiRows = $this->db->query("SELECT n.alternatif_id, n.kriteria_id, n.nilai FROM nilai_alternatif n JOIN alternatif a ON n.alternatif_id = a.id WHERE a.periode_id = ?", [$periodeId])->fetchAll();
+        foreach ($nilaiRows as $row) {
+            $matriks[$row['alternatif_id']][$row['kriteria_id']] = $row['nilai'];
+            if ($row['nilai'] < $minMax[$row['kriteria_id']]['min']) $minMax[$row['kriteria_id']]['min'] = $row['nilai'];
+            if ($row['nilai'] > $minMax[$row['kriteria_id']]['max']) $minMax[$row['kriteria_id']]['max'] = $row['nilai'];
+        }
+
+        $html = $this->getBaseHtml($periodeInfo, 'LAPORAN NORMALISASI MATRIKS ALGORITMA (SAW)');
+        
+        $html .= '<table class="data"><thead><tr><th>No</th><th>Nama Kepala Keluarga</th>';
+        foreach ($kriteria as $k) {
+            $html .= '<th class="center">' . htmlspecialchars($k['kode']) . '</th>';
+        }
+        $html .= '</tr></thead><tbody>';
+        
+        $no = 1;
+        foreach ($alternatif as $alt) {
+            $html .= '<tr><td class="center">'.$no++.'</td><td>'.htmlspecialchars($alt['nama_kk']).'</td>';
+            foreach ($kriteria as $k) {
+                $val = $matriks[$alt['id']][$k['id']] ?? 0;
+                $norm = 0;
+                if ($val > 0) {
+                    if ($k['tipe'] == 'benefit' && $minMax[$k['id']]['max'] > 0) {
+                        $norm = $val / $minMax[$k['id']]['max'];
+                    } elseif ($k['tipe'] == 'cost') {
+                        $norm = $minMax[$k['id']]['min'] / $val;
+                    }
+                }
+                $html .= '<td class="center">' . number_format($norm, 3) . '</td>';
+            }
+            $html .= '</tr>';
+        }
+        $html .= '</tbody></table>';
+        return $html . $this->endBaseHtml($periodeInfo);
+    }
+
+    public function generateLaporanHasilAkhir($periodeId) {
+        $periodeInfo = $this->getPeriodeInfo($periodeId);
+        $data = $this->getDataLaporanVIKOR($periodeId);
+        $html = $this->getBaseHtml($periodeInfo, 'LAPORAN HASIL AKHIR & PERINGKAT (VIKOR)');
+        
+        $html .= '<table class="data"><thead>
+                    <tr>
+                        <th width="5%">Peringkat</th>
+                        <th width="25%">Nama Kepala Keluarga</th>
+                        <th width="15%">NIK</th>
+                        <th width="15%">Nilai S (Utility)</th>
+                        <th width="15%">Nilai R (Regret)</th>
+                        <th width="15%">Nilai Q (VIKOR)</th>
+                        <th width="10%">Status</th>
+                    </tr>
+                  </thead><tbody>';
+        
+        foreach ($data['hasil'] as $h) {
+            $status = $h['is_kompromi'] ? '<span style="color:green; font-weight:bold;">Direkomendasikan</span>' : '-';
+            $html .= '<tr>
+                        <td class="center" style="font-weight:bold; font-size:12pt;">'.$h['ranking'].'</td>
+                        <td>'.htmlspecialchars($h['nama_kk']).'</td>
+                        <td class="center">'.htmlspecialchars($h['nik']).'</td>
+                        <td class="center">'.number_format($h['nilai_s'], 4).'</td>
+                        <td class="center">'.number_format($h['nilai_r'], 4).'</td>
+                        <td class="center" style="font-weight:bold;">'.number_format($h['nilai_q'], 4).'</td>
+                        <td class="center">'.$status.'</td>
+                      </tr>';
+        }
+        
+        $html .= '</tbody></table>';
+        return $html . $this->endBaseHtml($periodeInfo);
+    }
+
+    public function generateLaporanRekapWilayah($periodeId) {
+        return $this->generateLaporanDemografiDesa($periodeId);
+    }
+
+    public function generateLaporanHasilAkhirBorda($periodeId) {
+        $periodeInfo = $this->getPeriodeInfo($periodeId);
+        $html = $this->getBaseHtml($periodeInfo, 'LAPORAN HASIL AKHIR INTEGRASI (BORDA SAW & VIKOR)');
+        
+        $data = $this->db->query(
+            "SELECT ha.*, a.nama_kk, a.nik 
+             FROM hasil_akhir ha
+             JOIN alternatif a ON ha.alternatif_id = a.id
+             WHERE ha.periode_id = ?
+             ORDER BY ha.ranking ASC",
+            [$periodeId]
+        )->fetchAll();
+
+        if (empty($data)) {
+            $html .= '<p style="text-align:center;">Data Integrasi Borda belum tersedia. Silakan lakukan integrasi di menu Perbandingan.</p>';
+            return $html . $this->endBaseHtml($periodeInfo);
+        }
+
+        $html .= '<table class="data"><thead>
+                    <tr>
+                        <th width="10%">Peringkat Final</th>
+                        <th width="30%">Nama Kepala Keluarga</th>
+                        <th width="20%">NIK</th>
+                        <th width="20%">Skor Borda</th>
+                    </tr>
+                  </thead><tbody>';
+        
+        foreach ($data as $h) {
+            $html .= '<tr>
+                        <td class="center" style="font-weight:bold; font-size:12pt; background:#F0FDF4; color:#065F46;">'.$h['ranking'].'</td>
+                        <td>'.htmlspecialchars($h['nama_kk']).'</td>
+                        <td class="center">'.htmlspecialchars($h['nik']).'</td>
+                        <td class="center" style="font-weight:bold;">'.$h['skor_borda'].'</td>
+                      </tr>';
+        }
+        
+        $html .= '</tbody></table>';
+        return $html . $this->endBaseHtml($periodeInfo);
+    }
+
+    public function generateLaporanGrafik($periodeId) {
+        $periodeInfo = $this->getPeriodeInfo($periodeId);
+        $html = $this->getBaseHtml($periodeInfo, 'LAPORAN STATISTIK & GRAFIK EVALUASI');
+
+        // Fetch data for Chart 1: Kelayakan
+        $stats = $this->getDataStatistikKelayakan($periodeId);
+        $total = $stats['total'] ?? 0;
+        $disetujui = $stats['disetujui'] ?? 0;
+        $ditolak = $stats['ditolak'] ?? 0;
+        $survei = $stats['survei_ulang'] ?? 0;
+        $menunggu = $total - $disetujui - $ditolak - $survei;
+
+        // Fetch data for Chart 2: Evaluasi (SAW vs VIKOR)
+        $evalData = $this->getDataLaporanEvaluasi($periodeId);
+        
+        $sawExact = 0; $sawTop = 0;
+        $vikorExact = 0; $vikorTop = 0;
+        foreach($evalData as $e) {
+            if ($e['metode'] === 'SAW') {
+                $sawExact = (float)$e['exact_match_pct'];
+                $sawTop = (float)$e['top_n_match_pct'];
+            } else if ($e['metode'] === 'VIKOR') {
+                $vikorExact = (float)$e['exact_match_pct'];
+                $vikorTop = (float)$e['top_n_match_pct'];
+            }
+        }
+
+        $html .= '<style>
+            .chart-container { width: 45%; display: inline-block; text-align: center; margin: 2%; }
+            .charts-wrapper { text-align: center; margin-top: 30px; margin-bottom: 30px; }
+            canvas { max-width: 100%; height: auto !important; }
+        </style>';
+        
+        $html .= '<div class="charts-wrapper">';
+        
+        // Canvas for Pie Chart
+        $html .= '<div class="chart-container">
+                    <h4 style="margin-bottom: 15px;">Distribusi Status Kelayakan Calon Penerima</h4>
+                    <canvas id="kelayakanChart" width="400" height="400"></canvas>
+                  </div>';
+        
+        // Canvas for Bar Chart
+        $html .= '<div class="chart-container">
+                    <h4 style="margin-bottom: 15px;">Akurasi Ranking (SAW vs VIKOR) terhadap Ground Truth</h4>
+                    <canvas id="akurasiChart" width="400" height="400"></canvas>
+                  </div>';
+        
+        $html .= '</div>';
+
+        // Add Chart.js logic (will be rendered on browser)
+        $html .= "
+        <script>
+            // Ensure Chart.js is loaded
+            window.addEventListener('load', function() {
+                var ctx1 = document.getElementById('kelayakanChart').getContext('2d');
+                new Chart(ctx1, {
+                    type: 'pie',
+                    data: {
+                        labels: ['Disetujui', 'Ditolak', 'Survei Ulang', 'Menunggu'],
+                        datasets: [{
+                            data: [{$disetujui}, {$ditolak}, {$survei}, {$menunggu}],
+                            backgroundColor: ['#10B981', '#EF4444', '#F59E0B', '#9CA3AF']
+                        }]
+                    },
+                    options: { responsive: false, animation: { duration: 0 } }
+                });
+
+                var ctx2 = document.getElementById('akurasiChart').getContext('2d');
+                new Chart(ctx2, {
+                    type: 'bar',
+                    data: {
+                        labels: ['Exact Match (%)', 'Top-N Match (%)'],
+                        datasets: [
+                            {
+                                label: 'SAW',
+                                data: [{$sawExact}, {$sawTop}],
+                                backgroundColor: '#3B82F6'
+                            },
+                            {
+                                label: 'VIKOR',
+                                data: [{$vikorExact}, {$vikorTop}],
+                                backgroundColor: '#8B5CF6'
+                            }
+                        ]
+                    },
+                    options: { 
+                        responsive: false, 
+                        animation: { duration: 0 },
+                        scales: { yAxes: [{ ticks: { beginAtZero: true, max: 100 } }] }
+                    }
+                });
+            });
+        </script>";
+
+        return $html . $this->endBaseHtml($periodeInfo);
+    }
+
+    public function generateLaporanCalonPenerima($periodeId) {
+        $periodeInfo = $this->getPeriodeInfo($periodeId);
+        $data = $this->db->query("SELECT * FROM alternatif WHERE periode_id = ? ORDER BY nama_kk ASC", [$periodeId])->fetchAll();
+        $html = $this->getBaseHtml($periodeInfo, 'LAPORAN DATA CALON PENERIMA BANTUAN');
+        
+        $html .= '<p>Total Calon Penerima: <strong>' . count($data) . '</strong> keluarga</p>';
+        $html .= '<table class="data"><thead><tr><th style="width:5%;">No</th><th style="width:20%;">NIK</th><th style="width:25%;">Nama Kepala Keluarga</th><th style="width:10%;">Pekerjaan</th><th style="width:40%;">Alamat Lengkap</th></tr></thead><tbody>';
+        $no = 1;
+        foreach ($data as $d) {
+            $html .= '<tr>
+                        <td class="center">' . $no++ . '</td>
+                        <td class="center">' . htmlspecialchars($d['nik']) . '</td>
+                        <td>' . htmlspecialchars($d['nama_kk']) . '</td>
+                        <td>' . htmlspecialchars($d['pekerjaan'] ?? '-') . '</td>
+                        <td>' . htmlspecialchars($d['alamat']) . '</td>
+                      </tr>';
+        }
+        $html .= '</tbody></table>';
+        return $html . $this->endBaseHtml($periodeInfo);
+    }
+
+    public function generateLaporanPenetapanKuota($periodeId) {
+        $periodeInfo = $this->getPeriodeInfo($periodeId);
+        
+        $data = $this->db->query(
+            "SELECT dm.*, a.nama_kk, a.nik, a.alamat, h.skor_borda
+             FROM data_manual dm
+             JOIN alternatif a ON dm.alternatif_id = a.id
+             LEFT JOIN hasil_akhir h ON a.id = h.alternatif_id AND h.periode_id = a.periode_id
+             WHERE dm.periode_id = ? AND dm.status_kuota = 1
+             ORDER BY dm.ranking_manual ASC",
+            [$periodeId]
+        )->fetchAll();
+
+        $html = $this->getBaseHtml($periodeInfo, 'LAPORAN PENETAPAN KUOTA (USULAN ADMIN)');
+        
+        $html .= '<p>Daftar berikut adalah usulan calon penerima bantuan yang <strong>MASUK KUOTA</strong> berdasarkan rekomendasi perankingan integrasi (Borda).</p>';
+        $html .= '<p>Total Usulan Kuota: <strong>' . count($data) . '</strong> keluarga</p>';
+        
+        $html .= '<table class="data"><thead>
+                    <tr>
+                        <th style="width:5%;">Rank</th>
+                        <th style="width:20%;">NIK</th>
+                        <th style="width:30%;">Nama Kepala Keluarga</th>
+                        <th style="width:30%;">Alamat</th>
+                        <th style="width:15%;">Skor Borda</th>
+                    </tr>
+                  </thead><tbody>';
+        
+        foreach ($data as $d) {
+            $html .= '<tr>
+                        <td class="center" style="font-weight:bold; background:#FFFBEB;">' . $d['ranking_manual'] . '</td>
+                        <td class="center">' . htmlspecialchars($d['nik']) . '</td>
+                        <td>' . htmlspecialchars($d['nama_kk']) . '</td>
+                        <td>' . htmlspecialchars($d['alamat']) . '</td>
+                        <td class="center" style="font-weight:bold;">' . ($d['skor_borda'] ?? '-') . '</td>
+                      </tr>';
+        }
+        $html .= '</tbody></table>';
+        return $html . $this->endBaseHtml($periodeInfo);
+    }
+
+    private function getTandaTanganPetugas($periodeInfo) {
+        $pimpinan = $this->db->query("SELECT nama_lengkap, nip, jabatan FROM users WHERE role = 'pimpinan' LIMIT 1")->fetch();
+        $jabatan = !empty($pimpinan['jabatan']) ? $pimpinan['jabatan'] : 'Kepala Dinas Sosial';
+        $nama = !empty($pimpinan['nama_lengkap']) ? $pimpinan['nama_lengkap'] : '...................................';
+        $nip = !empty($pimpinan['nip']) ? $pimpinan['nip'] : '....................................';
+
+        $petugasNama = $_SESSION['nama_lengkap'] ?? '...................................';
+        
+        $userId = $_SESSION['user_id'] ?? null;
+        $petugasNip = '....................................';
+        if ($userId) {
+            $petugasData = $this->db->query("SELECT nip FROM users WHERE id = ?", [$userId])->fetch();
+            if ($petugasData && !empty($petugasData['nip'])) {
+                $petugasNip = $petugasData['nip'];
+            }
+        }
+        
+        $bulanNama = $this->namaBulan($periodeInfo['bulan'] ?? date('n'));
+        $html = '<div class="ttd-section">';
+        $html .= '<table class="ttd-table" style="width: 100%;"><tr>';
+        $html .= '<td width="50%" style="text-align:center;">';
+        $html .= 'Mengetahui,<br>';
+        $html .= '<strong>Petugas Lapangan</strong><br>';
+        $html .= '<div class="ttd-space" style="height: 80px;"></div>';
+        $html .= '<strong><u>' . htmlspecialchars($petugasNama) . '</u></strong><br>';
+        $html .= 'NIP. ' . htmlspecialchars($petugasNip) . '<br>';
+        $html .= '</td>';
+        $html .= '<td width="50%">';
+        $html .= 'Kandangan, ' . date('d') . ' ' . $bulanNama . ' ' . date('Y') . '<br>';
+        $html .= '<strong>' . htmlspecialchars($jabatan) . '</strong><br>';
+        if (stripos($jabatan, 'Kab.') === false && stripos($jabatan, 'Kabupaten') === false) {
+            $html .= '<strong>Kab. Hulu Sungai Selatan</strong>';
+        }
+        $html .= '<div class="ttd-space" style="height: 80px;"></div>';
+        $html .= '<strong><u>' . htmlspecialchars($nama) . '</u></strong><br>';
+        $html .= 'NIP. ' . htmlspecialchars($nip);
+        $html .= '</td>';
+        $html .= '</tr></table>';
+        $html .= '</div>';
+        return $html;
+    }
+
+    public function generateLaporanCalonPetugas($periodeId, $wilayah) {
+        $periodeInfo = $this->getPeriodeInfo($periodeId);
+        $html = '<html><head><meta charset="UTF-8"></head><body>';
+        $html .= $this->getKopSurat($periodeInfo);
+        $html .= '<div class="judul-laporan">
+                    <h3>DATA CALON PENERIMA BANTUAN PKH</h3>
+                    <p>Wilayah Penugasan: ' . htmlspecialchars(strtoupper($wilayah)) . '<br>
+                    Periode: ' . $this->namaBulan($periodeInfo['bulan'] ?? date('n')) . ' ' . ($periodeInfo['tahun'] ?? date('Y')) . '</p>
+                  </div>';
+        
+        $calon = $this->db->query("
+            SELECT id, nik, nama_kk, alamat, desa 
+            FROM alternatif 
+            WHERE periode_id = ? AND wilayah = ? 
+            ORDER BY nama_kk ASC", [$periodeId, $wilayah])->fetchAll();
+            
+        $kriteria = $this->db->query("SELECT id, kode, nama, tipe_input FROM kriteria WHERE periode_id = ? AND status = 'aktif' ORDER BY ranking ASC", [$periodeId])->fetchAll();
+        
+        $nilaiRows = $this->db->query(
+            "SELECT n.alternatif_id, n.kriteria_id, n.nilai, n.raw_data 
+             FROM nilai_alternatif n
+             JOIN alternatif a ON n.alternatif_id = a.id
+             WHERE a.periode_id = ? AND a.wilayah = ?", [$periodeId, $wilayah]
+        )->fetchAll();
+
+        $matriks = [];
+        foreach ($nilaiRows as $r) {
+            $matriks[$r['alternatif_id']][$r['kriteria_id']] = [
+                'nilai' => $r['nilai'],
+                'raw_data' => $r['raw_data']
+            ];
+        }
+            
+        $html .= '<style>
+                    table.data th, table.data td { padding: 4px 5px; font-size: 8pt; word-wrap: break-word; }
+                  </style>
+                  <table class="data">
+                    <thead>
+                        <tr>
+                            <th rowspan="2" style="vertical-align:middle; width:3%;">No</th>
+                            <th rowspan="2" style="vertical-align:middle; width:12%;">NIK</th>
+                            <th rowspan="2" style="vertical-align:middle; width:15%;">Nama Kepala Keluarga</th>
+                            <th rowspan="2" style="vertical-align:middle; width:10%;">Desa</th>
+                            <th colspan="'.count($kriteria).'" class="center">Data Penilaian (Input Mentah)</th>
+                        </tr>
+                        <tr>';
+        foreach ($kriteria as $k) {
+            $html .= '<th class="center" style="font-size:7pt; font-weight:normal;">' . htmlspecialchars($k['nama']) . '</th>';
+        }
+        $html .= '</tr>
+                    </thead>
+                    <tbody>';
+        
+        if(count($calon) > 0) {
+            foreach ($calon as $i => $row) {
+                $html .= '<tr>
+                            <td class="center">' . ($i + 1) . '</td>
+                            <td class="center">' . htmlspecialchars($row['nik']) . '</td>
+                            <td>' . htmlspecialchars($row['nama_kk']) . '</td>
+                            <td class="center">' . htmlspecialchars($row['desa'] ?? '-') . '</td>';
+                
+                foreach ($kriteria as $k) {
+                    $cell = $matriks[$row['id']][$k['id']] ?? null;
+                    $val = $cell ? ($cell['raw_data'] ?: $cell['nilai']) : '-';
+                    $valDisplay = htmlspecialchars($val);
+                    if ($k['tipe_input'] == 'rupiah' && $val !== '-') {
+                        $clean = str_replace(['Rp', 'rp', ' ', '.', ','], '', (string)$val);
+                        if (is_numeric($clean)) {
+                            $valDisplay = '<span style="white-space: nowrap;">Rp ' . number_format((float)$clean, 0, ',', '.') . '</span>';
+                        }
+                    }
+                    $html .= '<td class="center" style="font-size:9pt;">' . $valDisplay . '</td>';
+                }
+                $html .= '</tr>';
+            }
+        } else {
+            $html .= '<tr><td colspan="'.(4 + count($kriteria)).'" class="center">Tidak ada data di wilayah ini.</td></tr>';
+        }
+        $html .= '</tbody></table>';
+        
+        $html .= $this->getTandaTanganPetugas($periodeInfo);
+        $html .= $this->getFooterInfo();
+        
+        $html .= '</body></html>';
+        return $html;
     }
 }

@@ -65,13 +65,13 @@ class SAW {
                 // Normalisasi
                 if ($tipe === 'benefit') {
                     $max = $minMax[$id]['max'];
-                    $r[$id] = $max != 0 ? $x / $max : 0;
+                    $r[$id] = $max != 0 ? ($x / $max) : 0;
                 } else { // cost
                     $min = $minMax[$id]['min'];
                     if ($x == 0) {
                         $r[$id] = ($min == 0) ? 1 : 0;
                     } else {
-                        $r[$id] = $min / $x;
+                        $r[$id] = ($min / $x);
                     }
                 }
 
