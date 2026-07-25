@@ -227,7 +227,7 @@ $isBobotValid = abs($totalBobot - 1.0) < 0.0001; // toleransi float
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="alert alert-warning mt-3" style="font-size:12px; margin-bottom:0;">
+                <div style="padding:10px; background:#fff3cd; color:#856404; border:1px solid #ffeeba; border-radius:4px; font-size:12px; margin-top:15px; margin-bottom:0;">
                     <i class="fas fa-exclamation-triangle"></i> Semua kriteria dan aturan penilaian dari periode yang dipilih akan disalin ke periode saat ini.
                 </div>
             </div>

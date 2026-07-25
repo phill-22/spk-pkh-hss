@@ -27,10 +27,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // Validasi username unique
     $check = $db->query("SELECT id FROM users WHERE username = ? AND id != ?", [$username, $id])->fetch();
+    // Validasi nip unique
+    if (!empty($nip)) {
+        $checkNip = $db->query("SELECT id FROM users WHERE nip = ? AND id != ?", [$nip, $id])->fetch();
+        if ($checkNip) {
+            $error = "NIP sudah digunakan oleh pengguna lain!";
+        }
+    }
     
     if ($check) {
         $error = "Username sudah digunakan!";
-    } else {
+    } elseif ($error === '') {
         $wilayah = ($role === 'petugas') ? ($_POST['wilayah'] ?? null) : null;
         if (!empty($password)) {
             $hash = $auth->hashPassword($password);

@@ -26,6 +26,12 @@ $html = '';
 $title = 'Laporan Grafik';
 $script = '';
 
+require_once __DIR__ . '/../../classes/Laporan.php';
+$laporan = new Laporan();
+$kopSurat = $laporan->getKopSurat($p ?? null);
+$html .= $kopSurat;
+$html .= '<h3 style="text-align:center; font-family:Arial, sans-serif; text-decoration:underline; margin-top:20px; font-size:16pt; font-weight:bold;">LAPORAN GRAFIK STATISTIK</h3>';
+
 if ($type === 'grafik_tren') {
     $title = "Laporan Tren Calon Penerima Bantuan";
     $tahun = $_GET['tahun'] ?? date('Y');
@@ -48,7 +54,7 @@ if ($type === 'grafik_tren') {
     $jsLabels = json_encode($trendLabels);
     $jsData = json_encode($trendTotal);
 
-    $html = "
+    $html .= "
         <div style='text-align:center; margin-bottom: 20px;'>
             <h3>Laporan Tren Jumlah Pendaftar Calon Penerima (Tahun $tahun)</h3>
             <p>Data historis pergerakan pendaftar PKH setiap bulannya</p>
@@ -112,7 +118,7 @@ if ($type === 'grafik_tren') {
     $totalMenunggu = $a['c'] - ($totalDisetujui + $totalDitolak + $totalSurveiUlang);
     if ($totalMenunggu < 0) $totalMenunggu = 0;
 
-    $html = "
+    $html .= "
         <div style='text-align:center; margin-bottom: 20px;'>
             <h3>Laporan Distribusi Keputusan Kelayakan Penerima PKH</h3>
             <p>$periodeNama</p>
@@ -179,7 +185,7 @@ if ($type === 'grafik_tren') {
     $jsLabels = json_encode($labels);
     $jsData = json_encode($values);
     
-    $html = "
+    $html .= "
         <div style='text-align:center; margin-bottom: 20px;'>
             <h3>Laporan Pemetaan Wilayah Penerima Bantuan</h3>
             <p>$periodeNama (Berdasarkan Status Kelayakan: Disetujui)</p>
@@ -236,6 +242,10 @@ $auth->logActivity($_SESSION['user_id'], 'CETAK_GRAFIK', "Mencetak $formattedTyp
     </div>
 
     <?= $html ?>
+
+    <div style="margin-top: 50px;">
+        <?= $laporan->getTandaTangan($p ?? null) ?>
+    </div>
 
     <div style="margin-top: 50px; text-align: center; font-size: 12px; color: #888;">
         Digenerate oleh Aplikasi SPK PKH - Hulu Sungai Selatan pada <?= date('d/m/Y H:i') ?>
