@@ -47,12 +47,11 @@ $query = "
         p.tahun,
         ha.skor_borda,
         ha.ranking as rank_borda,
-        dm.ranking_manual as rank_final,
-        dm.status_kuota
+        v.status as verifikasi_status
     FROM alternatif a
     JOIN periode p ON a.periode_id = p.id
     LEFT JOIN hasil_akhir ha ON ha.alternatif_id = a.id
-    LEFT JOIN data_manual dm ON dm.alternatif_id = a.id AND dm.periode_id = a.periode_id
+    LEFT JOIN verifikasi v ON v.alternatif_id = a.id 
     $whereClause
     ORDER BY p.tahun DESC, p.bulan DESC, COALESCE(ha.ranking, 9999) ASC, a.id DESC
 ";
@@ -162,7 +161,7 @@ $bulanList = [
                                     <?php endif; ?>
                                 </td>
                                 <td class="text-center" style="background: #FFFBEB; padding: 10px 15px; vertical-align: middle;">
-                                    <?php if ($alt['status_kuota'] == 1): ?>
+                                    <?php if ($alt['verifikasi_status'] === 'disetujui'): ?>
                                         <span class="badge" style="background: #F59E0B; font-size: 12px; padding: 5px 8px;"><i class="fas fa-check"></i> Ya</span>
                                     <?php else: ?>
                                         <span class="text-muted">-</span>

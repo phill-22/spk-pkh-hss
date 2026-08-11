@@ -8,7 +8,7 @@ $selectedPeriodeId = $globalPeriodeId ?? null;
 
 $hasilSaw = [];
 $hasilVikor = [];
-$gabungan = []; // To compare ranks side-by-side
+$gabungan = [];
 
 require_once __DIR__ . '/../../classes/Evaluasi.php';
 $evalModel = new Evaluasi();
@@ -64,8 +64,8 @@ if ($selectedPeriodeId) {
         $rSaw = isset($g['saw_rank']) ? $g['saw_rank'] : $totalAlt;
         $rVikor = isset($g['vikor_rank']) ? $g['vikor_rank'] : $totalAlt;
         
-        $bordaSaw = ($totalAlt - $rSaw) + 1;
-        $bordaVikor = ($totalAlt - $rVikor) + 1;
+        $bordaSaw = $totalAlt - $rSaw;
+        $bordaVikor = $totalAlt - $rVikor;
         
         $g['borda_saw'] = $bordaSaw;
         $g['borda_vikor'] = $bordaVikor;

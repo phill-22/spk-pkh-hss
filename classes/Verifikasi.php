@@ -22,17 +22,14 @@ class Verifikasi {
                 s.nilai_preferensi as saw_val,
                 v.ranking as vikor_rank,
                 v.nilai_q as vikor_val,
-                v.is_kompromi,
+                 v.is_kompromi,
                 ha.ranking as ranking_akhir,
-                dm.status_kuota,
                 vf.id as verifikasi_id,
                 vf.status,
                 vf.catatan,
                 vf.verified_at,
-                vf.is_updated,
                 u.nama_lengkap as verifikator
              FROM alternatif a
-             INNER JOIN data_manual dm ON a.id = dm.alternatif_id AND dm.periode_id = a.periode_id AND dm.status_kuota = 1
              LEFT JOIN hasil_saw s ON a.id = s.alternatif_id AND s.periode_id = a.periode_id
              LEFT JOIN hasil_vikor v ON a.id = v.alternatif_id AND v.periode_id = a.periode_id
              LEFT JOIN hasil_akhir ha ON a.id = ha.alternatif_id AND ha.periode_id = a.periode_id
@@ -73,14 +70,14 @@ class Verifikasi {
         if ($check) {
             $this->db->query(
                 "UPDATE verifikasi 
-                 SET status = ?, catatan = ?, verified_by = ?, verified_at = CURRENT_TIMESTAMP, is_updated = 0 
+                 SET status = ?, catatan = ?, verified_by = ?, verified_at = CURRENT_TIMESTAMP 
                  WHERE id = ?",
                 [$status, $catatan, $userId, $check['id']]
             );
         } else {
             $this->db->query(
-                "INSERT INTO verifikasi (periode_id, alternatif_id, status, catatan, verified_by, verified_at, is_updated) 
-                 VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, 0)",
+                "INSERT INTO verifikasi (periode_id, alternatif_id, status, catatan, verified_by, verified_at) 
+                 VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)",
                 [$periodeId, $alternatifId, $status, $catatan, $userId]
             );
         }
@@ -92,13 +89,23 @@ class Verifikasi {
     public function bulkApprove($periodeId, $topN, $userId) {
         $list = $this->getListForVerification($periodeId);
         $count = 0;
+        $altIdsToSetKuota = [];
         foreach ($list as $item) {
-            $rank = $item['vikor_rank'] ?? $item['saw_rank'] ?? 9999;
-            if ($rank <= $topN && ($item['status'] === null || $item['status'] === 'menunggu')) {
-                $this->setStatus($periodeId, $item['alternatif_id'], 'disetujui', 'Disetujui batch (Top-' . $topN . ')', $userId);
-                $count++;
+            $rank = $item['ranking_akhir'] ?? $item['saw_rank'] ?? 9999;
+            if ($rank <= $topN) {
+                if ($item['status'] === null || $item['status'] === 'menunggu') {
+                    $this->setStatus($periodeId, $item['alternatif_id'], 'disetujui', 'Disetujui batch (Top-' . $topN . ')', $userId);
+                    $count++;
+                }
+                $altIdsToSetKuota[] = $item['alternatif_id'];
             }
         }
+        
+        // Calculate accuracy based on new verifikasi status
+        require_once __DIR__ . '/Evaluasi.php';
+        $evalModel = new Evaluasi();
+        $evalModel->evaluateAndSave($periodeId);
+
         return $count;
     }
 
@@ -116,7 +123,6 @@ class Verifikasi {
              FROM (
                 SELECT a.id, v.status 
                 FROM alternatif a 
-                INNER JOIN data_manual dm ON a.id = dm.alternatif_id AND dm.periode_id = a.periode_id AND dm.status_kuota = 1
                 LEFT JOIN verifikasi v ON a.id = v.alternatif_id AND v.periode_id = a.periode_id
                 WHERE a.periode_id = ?
              ) as base",

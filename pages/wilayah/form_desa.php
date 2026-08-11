@@ -22,9 +22,11 @@ $page_title = $isEdit ? 'Edit Desa' : 'Tambah Desa';
 require_once __DIR__ . '/../../includes/header.php';
 ?>
 
-<div class="content-header">
-    <h2><i class="fas fa-<?= $isEdit ? 'edit' : 'plus' ?>"></i> <?= $page_title ?></h2>
-    <div class="header-actions">
+<div class="page-header">
+    <div>
+        <h2 class="page-title"><i class="fas fa-<?= $isEdit ? 'edit' : 'plus' ?>"></i> <?= $page_title ?></h2>
+    </div>
+    <div class="page-actions">
         <a href="index.php" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> Kembali</a>
     </div>
 </div>

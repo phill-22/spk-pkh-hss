@@ -14,6 +14,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $role = $_POST['role'];
     $password = $_POST['password'] ?? '';
 
+    // Cek ketersediaan pimpinan
+    $pimpinanExists = $db->query("SELECT id FROM users WHERE role = 'pimpinan'")->fetch();
+    
+    if ($role === 'pimpinan' && $pimpinanExists) {
+        $error = "Role Pimpinan hanya boleh diisi oleh 1 orang!";
+    }
+
     // Validasi username unique
     $check = $db->query("SELECT id FROM users WHERE username = ?", [$username])->fetch();
     // Validasi nip unique
@@ -38,7 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $newId = $db->lastInsertId();
             $auth->logActivity($_SESSION['user_id'], 'Tambah Pengguna', "Menambahkan pengguna baru: $nama_lengkap ($role)");
             
-            header("Location: index.php");
+            header("Location: index.php?msg=created");
             exit;
         }
     }
@@ -98,11 +105,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 <div class="form-group" style="margin-bottom: 20px;">
                     <label style="font-weight: 500; margin-bottom: 8px; display: block;">Hak Akses (Role) <span class="required" style="color:red;">*</span></label>
+                    <?php
+                    $pimpinanExists = $db->query("SELECT id FROM users WHERE role = 'pimpinan'")->fetch();
+                    $disablePimpinan = $pimpinanExists ? 'disabled' : '';
+                    $pimpinanText = $pimpinanExists ? 'Pimpinan (Sudah Terisi)' : 'Pimpinan';
+                    ?>
                     <select name="role" class="form-control" required style="background: #f8fafc;">
                         <option value="">-- Pilih Role --</option>
                         <option value="admin" <?= (isset($_POST['role']) && $_POST['role'] == 'admin') ? 'selected' : '' ?>>Admin</option>
                         <option value="petugas" <?= (isset($_POST['role']) && $_POST['role'] == 'petugas') ? 'selected' : '' ?>>Petugas Lapangan</option>
-                        <option value="pimpinan" <?= (isset($_POST['role']) && $_POST['role'] == 'pimpinan') ? 'selected' : '' ?>>Pimpinan</option>
+                        <option value="pimpinan" <?= (isset($_POST['role']) && $_POST['role'] == 'pimpinan') ? 'selected' : '' ?> <?= $disablePimpinan ?>><?= $pimpinanText ?></option>
                     </select>
                 </div>
                 

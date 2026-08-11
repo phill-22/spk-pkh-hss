@@ -165,7 +165,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                         <?= (float)$rule['nilai'] ?>
                                     </td>
                                     <td style="text-align:center;">
-                                        <a href="sub.php?id=<?= $kriteria_id ?>&delete=<?= $rule['id'] ?>" class="btn btn-sm btn-danger" onclick="return confirm('Yakin ingin menghapus aturan ini?')">
+                                        <a href="sub.php?id=<?= $kriteria_id ?>&delete=<?= $rule['id'] ?>" class="btn btn-sm btn-danger btn-delete">
                                             <i class="fas fa-trash"></i>
                                         </a>
                                     </td>

@@ -17,10 +17,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
 $dataKriteria = $kriteria->getAll($globalPeriodeId);
 $isReadOnly = ($role === 'pimpinan' || $isArsip);
+$canAdd = (!$isReadOnly && !$isSelesai);
 
 // Fetch other periods for copying
 $availablePeriods = [];
-if (empty($dataKriteria) && !$isReadOnly) {
+if (empty($dataKriteria) && $canAdd) {
     require_once __DIR__ . '/../../classes/Periode.php';
     $periodeModel = new Periode();
     $allPeriods = $periodeModel->getAll();
@@ -41,7 +42,7 @@ $error = $_GET['error'] ?? '';
         <h2 class="page-title"><i class="fas fa-sliders-h"></i> Kriteria & Bobot Manual</h2>
         <p class="page-subtitle">Kelola kriteria penilaian dan bobot kriteria</p>
     </div>
-    <?php if (!$isReadOnly): ?>
+    <?php if ($canAdd): ?>
     <div class="page-actions">
         <a href="pengaturan_nilai.php" class="btn btn-info btn-sm"><i class="fas fa-cogs"></i> Pengaturan Penilaian</a>
         <a href="form.php" class="btn btn-primary btn-sm"><i class="fas fa-plus"></i> Tambah Kriteria</a>
@@ -136,7 +137,6 @@ $isBobotValid = abs($totalBobot - 1.0) < 0.0001; // toleransi float
                         <th>Tipe</th>
                         <th>Bobot</th>
                         <th>Tipe Input</th>
-                        <th>Status</th>
                         <?php if (!$isReadOnly): ?><th>Aksi</th><?php endif; ?>
                     </tr>
                 </thead>
@@ -168,27 +168,24 @@ $isBobotValid = abs($totalBobot - 1.0) < 0.0001; // toleransi float
                                 ?>
                             </span>
                         </td>
-                        <td>
-                            <span class="badge badge-status-<?= $k['status'] ?>">
-                                <?= ucfirst($k['status']) ?>
-                            </span>
-                        </td>
                         <?php if (!$isReadOnly): ?>
                         <td>
                             <div class="btn-group">
                                 <a href="form.php?id=<?= $k['id'] ?>" class="btn btn-sm btn-warning" title="Edit">
                                     <i class="fas fa-edit"></i>
                                 </a>
-                                <a href="sub.php?id=<?= $k['id'] ?>" class="btn btn-sm btn-info" title="Aturan Pemetaan">
-                                    <i class="fas fa-list-ul"></i>
-                                </a>
+                                <?php if (!$isSelesai): ?>
                                 <form action="delete.php" method="POST" class="delete-form" style="display:inline;">
                                     <input type="hidden" name="id" value="<?= $k['id'] ?>">
-                                    <button type="submit" class="btn btn-sm btn-danger" title="Hapus" 
-                                            onclick="return confirm('Yakin hapus kriteria <?= htmlspecialchars($k['kode']) ?>?');">
+                                    <button type="submit" class="btn btn-sm btn-danger" title="Hapus">
                                         <i class="fas fa-trash"></i>
                                     </button>
                                 </form>
+                                <?php else: ?>
+                                <button type="button" class="btn btn-sm btn-secondary" title="Tidak dapat dihapus (Periode Selesai)" disabled>
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                                <?php endif; ?>
                             </div>
                         </td>
                         <?php endif; ?>

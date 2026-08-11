@@ -47,8 +47,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['file_csv'])) {
     </div>
 </div>
 
-<div class="row">
-    <div class="col-md-6">
+<div style="display: flex; flex-wrap: wrap; gap: 20px; width: 100%;">
+    <div style="flex: 1 1 min(100%, 500px);">
         <div class="card">
             <div class="card-header">
                 <h3 class="card-title">Form Import CSV</h3>
@@ -88,19 +88,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['file_csv'])) {
 
                     <div class="form-group">
                         <label for="file_csv">File CSV <span class="required">*</span></label>
-                        <input type="file" id="file_csv" name="file_csv" class="form-control" accept=".csv" required style="padding: 9px 12px;">
+                        <input type="file" id="file_csv" name="file_csv" class="form-control" accept=".csv" required style="padding: 9px 12px; height: auto;">
                         <small class="form-hint">Maksimal ukuran file disesuaikan dengan konfigurasi server (biasanya 2MB).</small>
                     </div>
 
-                    <div class="form-actions">
-                        <button type="submit" class="btn btn-warning"><i class="fas fa-upload"></i> Proses Import</button>
+                    <div class="form-actions" style="margin-top: 25px;">
+                        <button type="submit" class="btn btn-warning" style="width: 100%;"><i class="fas fa-upload"></i> Proses Import</button>
                     </div>
                 </form>
             </div>
         </div>
     </div>
     
-    <div class="col-md-6">
+    <div style="flex: 1 1 min(100%, 500px);">
         <div class="card">
             <div class="card-header">
                 <h3 class="card-title"><i class="fas fa-info-circle"></i> Petunjuk Import CSV</h3>
@@ -108,19 +108,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['file_csv'])) {
             <div class="card-body">
                 <p>Gunakan file spreadsheet (Excel) dan simpan sebagai <strong>CSV (Comma Delimited)</strong>.</p>
                 <p>Kolom wajib ada di baris pertama (Header):</p>
-                <ul>
+                <ul style="line-height: 1.8;">
                     <li><code>nik</code> (16 digit angka)</li>
                     <li><code>nama_kk</code> (Nama Kepala Keluarga)</li>
                     <li><code>alamat</code></li>
                     <li><code>no_hp</code> (Opsional)</li>
+                    <li><code>wilayah</code></li>
+                    <li><code>desa</code></li>
                 </ul>
                 
-                <p style="margin-top: 15px; font-weight: 600;">Contoh Format File:</p>
-                <div style="background: #F8FAFC; padding: 10px; border: 1px solid var(--border); border-radius: 4px; overflow-x: auto; font-family: monospace; font-size: 12px;">
-                    nik,nama_kk,alamat,no_hp<br>
-                    6306012345678901,Budi Santoso,"Jl. Mawar No. 12, Kandangan",081234567890<br>
-                    6306012345678902,Ahmad,"Desa Wasah Hilir RT 02",<br>
-                    6306012345678903,Siti Aminah,"Jl. Jend Sudirman",085298765432
+                <p style="margin-top: 20px; font-weight: 600;">Contoh Format File:</p>
+                <div style="background: #F8FAFC; padding: 15px; border: 1px solid var(--border); border-radius: 6px; overflow-x: auto; font-family: monospace; font-size: 13px; line-height: 1.6;">
+                    nik,nama_kk,alamat,no_hp,wilayah,desa<br>
+                    6306012345678901,Budi Santoso,"Jl. Mawar No. 12",081234567890,Kandangan,gambah dalam<br>
+                    6306012345678902,Ahmad,"Desa Wasah Hilir RT 02",,Kandangan,gambah dalam<br>
+                    6306012345678903,Siti Aminah,"Jl. Jend Sudirman",085298765432,Kandangan,amawang kanan
                 </div>
             </div>
         </div>

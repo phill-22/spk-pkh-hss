@@ -14,6 +14,7 @@ require_once __DIR__ . '/../../classes/Periode.php';
 $alternatifModel = new Alternatif();
 $periodeModel = new Periode();
 $isReadOnly = ($role === 'pimpinan' || $isArsip);
+$canAdd = (!$isReadOnly && !$isSelesai);
 
 // Filters
 $filterPeriode = $_GET['periode_id'] ?? $globalPeriodeId;
@@ -31,7 +32,7 @@ $errorMsg = $_GET['error'] ?? '';
         <h2 class="page-title"><i class="fas fa-user-friends"></i> Data Calon Penerima</h2>
         <p class="page-subtitle">Kelola data calon penerima bantuan PKH</p>
     </div>
-    <?php if (!$isReadOnly): ?>
+    <?php if ($canAdd): ?>
     <div class="page-actions">
         <a href="import.php" class="btn btn-warning btn-sm"><i class="fas fa-file-csv"></i> Import CSV</a>
         <a href="form.php" class="btn btn-primary btn-sm"><i class="fas fa-plus"></i> Tambah Data</a>
@@ -139,13 +140,18 @@ $errorMsg = $_GET['error'] ?? '';
                                 <a href="form.php?id=<?= $a['id'] ?>" class="btn btn-sm btn-warning" title="Edit">
                                     <i class="fas fa-edit"></i>
                                 </a>
+                                <?php if (!$isSelesai): ?>
                                 <form action="delete.php" method="POST" class="delete-form" style="display:inline;">
                                     <input type="hidden" name="id" value="<?= $a['id'] ?>">
-                                    <button type="submit" class="btn btn-sm btn-danger" title="Hapus"
-                                            onclick="return confirm('Yakin hapus data <?= htmlspecialchars($a['nama_kk']) ?>?');">
+                                    <button type="submit" class="btn btn-sm btn-danger" title="Hapus">
                                         <i class="fas fa-trash"></i>
                                     </button>
                                 </form>
+                                <?php else: ?>
+                                <button type="button" class="btn btn-sm btn-secondary" title="Tidak dapat dihapus (Periode Selesai)" disabled>
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                                <?php endif; ?>
                                 <?php else: ?>
                                 <button type="button" class="btn btn-sm btn-secondary" title="Tidak dapat diedit (Sudah diverifikasi Pimpinan)" disabled>
                                     <i class="fas fa-edit"></i>

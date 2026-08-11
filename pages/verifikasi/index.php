@@ -1,13 +1,15 @@
 <?php
 // pages/verifikasi/index.php
 require_once __DIR__ . '/../../includes/header.php';
-$auth->checkAccess(['admin', 'pimpinan']); // Admin might also view, but usually Pimpinan
+$auth->checkAccess(['admin', 'pimpinan']);
 
 require_once __DIR__ . '/../../classes/Periode.php';
 require_once __DIR__ . '/../../classes/Verifikasi.php';
+require_once __DIR__ . '/../../classes/Evaluasi.php';
 
 $periodeModel = new Periode();
 $verifModel = new Verifikasi();
+$evalModel = new Evaluasi();
 
 $activePeriodes = $periodeModel->getActive();
 $selectedPeriodeId = $globalPeriodeId ?? null;
@@ -20,6 +22,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['set_status']) && $rol
     $catatan = $_POST['catatan'];
     
     $verifModel->setStatus($selectedPeriodeId, $altId, $status, $catatan, $_SESSION['user_id']);
+    
+    // Auto calculate accuracy metrics
+    $evalModel->evaluateAndSave($selectedPeriodeId);
     
     // Get Alternatif name for log
     $db = Database::getInstance();
@@ -74,13 +79,38 @@ if ($selectedPeriodeId) {
             ];
         }
     }
+    
+    // Fetch accuracy metrics
+    $evaluasiSaved = $evalModel->getSavedEvaluation($selectedPeriodeId);
+    $evaluasiSAW = null;
+    $evaluasiVIKOR = null;
+    $evaluasiBORDA = null;
+    $hasManualData = $evalModel->hasManualData($selectedPeriodeId);
+
+    if (!empty($evaluasiSaved)) {
+        $evaluasiBORDA = $evaluasiSaved[0];
+        $evaluasiSAW = $evaluasiBORDA;
+        $evaluasiVIKOR = $evaluasiBORDA;
+        
+        // Fetch detailed evaluation arrays
+        $evaluasiSAW_eval = $evalModel->evaluate($selectedPeriodeId, 'SAW');
+        $evaluasiVIKOR_eval = $evalModel->evaluate($selectedPeriodeId, 'VIKOR');
+        $evaluasiBORDA_eval = $evalModel->evaluate($selectedPeriodeId, 'BORDA');
+        
+        if ($evaluasiSAW) $evaluasiSAW['detail_data'] = $evaluasiSAW_eval;
+        if ($evaluasiVIKOR) $evaluasiVIKOR['detail_data'] = $evaluasiVIKOR_eval;
+        if ($evaluasiBORDA) $evaluasiBORDA['detail_data'] = $evaluasiBORDA_eval;
+    }
+    $isCalculated = !empty($listData) && isset($listData[0]['saw_val']) && $listData[0]['saw_val'] !== null;
+} else {
+    $isCalculated = false;
 }
 ?>
 
 <div class="page-header">
     <div>
-        <h2 class="page-title"><i class="fas fa-check-double"></i> Verifikasi Kelayakan</h2>
-        <p class="page-subtitle">Review rekomendasi sistem dan berikan persetujuan akhir penerima bantuan PKH</p>
+        <h2 class="page-title"><i class="fas fa-check-double"></i> Verifikasi & Akurasi</h2>
+        <p class="page-subtitle">Review rekomendasi, tetapkan kuota, verifikasi kelayakan, dan lihat akurasi sistem</p>
     </div>
 </div>
 
@@ -88,7 +118,9 @@ if ($selectedPeriodeId) {
     <?php if ($_GET['msg'] === 'updated'): ?>
         <div class="alert alert-success"><i class="fas fa-check-circle"></i> Status kelayakan berhasil diperbarui.</div>
     <?php elseif ($_GET['msg'] === 'bulk_approved'): ?>
-        <div class="alert alert-success"><i class="fas fa-check-circle"></i> Berhasil menyetujui secara otomatis <?= $_GET['count'] ?> calon penerima berdasarkan peringkat.</div>
+        <div class="alert alert-success"><i class="fas fa-check-circle"></i> Berhasil menyetujui secara otomatis <?= $_GET['count'] ?> calon penerima berdasarkan peringkat serta sinkronisasi kuota.</div>
+    <?php elseif ($_GET['msg'] === 'quota_saved'): ?>
+        <div class="alert alert-success"><i class="fas fa-check-circle"></i> Penetapan kuota berhasil disimpan dan evaluasi akurasi telah dihitung!</div>
     <?php endif; ?>
 <?php endif; ?>
 
@@ -128,20 +160,27 @@ if ($selectedPeriodeId) {
 
 <?php if ($selectedPeriodeId): ?>
     
-    <?php if ($role === 'pimpinan' && !$isArsip && $stats && $stats['menunggu'] > 0): ?>
+    <?php if (!$isCalculated && !empty($listData)): ?>
+        <div class="alert alert-warning mb-4" style="border-left: 4px solid #F59E0B;">
+            <i class="fas fa-exclamation-triangle"></i> <strong>Peringatan:</strong> Proses perhitungan untuk periode ini belum dilakukan. Harap lengkapi nilai kriteria/alternatif dan jalankan proses di menu <a href="../perhitungan/saw.php" style="font-weight:bold; text-decoration:underline; color:#B45309;">Perhitungan</a> terlebih dahulu sebelum melakukan verifikasi kelayakan.
+        </div>
+    <?php endif; ?>
+
+    <?php if ($isCalculated && !$isArsip && $role === 'pimpinan' && $stats && $stats['menunggu'] > 0): ?>
     <div class="card mb-4" style="border: 1px dashed var(--primary);">
-        <div class="card-body" style="padding: 15px; display:flex; justify-content:space-between; align-items:center;">
-            <div>
+        <div class="card-body" style="padding: 15px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:15px;">
+            <div style="flex: 1 1 100%;">
                 <h4 style="margin:0 0 5px 0; color:var(--primary-dark);"><i class="fas fa-bolt"></i> Aksi Cepat: Setujui Peringkat Teratas (Bulk Approve)</h4>
-                <p style="margin:0; font-size:13px; color:var(--text-muted);">Sistem akan secara otomatis menyetujui N alternatif dengan ranking tertinggi (berdasarkan VIKOR/SAW) yang statusnya masih menunggu.</p>
+                <p style="margin:0; font-size:13px; color:var(--text-muted);">Sistem akan otomatis menyetujui N alternatif teratas (Borda) yang berstatus menunggu, serta menyinkronkan kuota.</p>
+                <form method="POST" class="approve-form" style="display:flex; gap:10px; align-items:center; margin-top: 8px;">
+                    <input type="hidden" name="bulk_approve" value="1">
+                    <label style="margin:0; font-weight:600; font-size:13px;">Setujui Top :</label>
+                    <input type="number" name="top_n" class="form-control form-control-sm" value="50" min="1" style="width: 80px; text-align:center;">
+                    <button type="submit" name="bulk_approve" class="btn btn-success btn-sm">
+                        <i class="fas fa-check-double"></i> Proses Bulk Approve
+                    </button>
+                </form>
             </div>
-            <form method="POST" style="display:flex; gap:10px; align-items:center;">
-                <label style="margin:0; font-weight:600; font-size:13px;">Setujui Top :</label>
-                <input type="number" name="top_n" class="form-control form-control-sm" value="50" min="1" style="width: 80px; text-align:center;">
-                <button type="submit" name="bulk_approve" class="btn btn-success btn-sm" onclick="return confirm('Apakah Anda yakin ingin menyetujui secara massal? Aksi ini akan mengubah status calon penerima menjadi Disetujui.')">
-                    <i class="fas fa-check-double"></i> Proses Bulk Approve
-                </button>
-            </form>
         </div>
     </div>
     <?php endif; ?>
@@ -161,11 +200,10 @@ if ($selectedPeriodeId) {
                     <table class="table datatable">
                         <thead style="background: #F9FAFB; border-bottom: 2px solid var(--border);">
                             <tr>
-                                <th style="text-align:center; width:60px;">Rank</th>
+                                <th style="text-align:center; width:60px;">Borda Rank</th>
                                 <th>Informasi Keluarga</th>
                                 <th style="text-align:center;">Skor VIKOR (Q)</th>
                                 <th style="text-align:center;">Skor SAW (V)</th>
-                                <th style="text-align:center;">Manual Rank</th>
                                 <th style="text-align:center;">Status Saat Ini</th>
                                 <?php if ($role === 'pimpinan' && !$isArsip): ?>
                                     <th style="text-align:center; width:280px;">Aksi Verifikasi</th>
@@ -174,10 +212,10 @@ if ($selectedPeriodeId) {
                         </thead>
                         <tbody>
                             <?php foreach ($listData as $item): 
-                                $rank = $item['vikor_rank'] ?? $item['saw_rank'] ?? '-';
+                                $rank = $item['ranking_akhir'] ?? $item['vikor_rank'] ?? $item['saw_rank'] ?? '-';
                                 $badge = Verifikasi::getStatusBadge($item['status']);
                             ?>
-                            <tr style="<?= $item['status'] === 'disetujui' ? 'background:#F0FDF4;' : ($item['status'] === 'ditolak' ? 'background:#FEF2F2;' : '') ?>">
+                            <tr data-status="<?= htmlspecialchars($item['status'] ?? '') ?>" style="<?= $item['status'] === 'disetujui' ? 'background:#F0FDF4;' : ($item['status'] === 'ditolak' ? 'background:#FEF2F2;' : '') ?>">
                                 <td style="text-align:center; font-size:18px; font-weight:bold; color:var(--primary); vertical-align:middle;">
                                     #<?= $rank ?>
                                 </td>
@@ -234,23 +272,9 @@ if ($selectedPeriodeId) {
                                 </td>
                                 
                                 <td style="text-align:center; vertical-align:middle;">
-                                    <?php if (isset($item['ranking_manual'])): ?>
-                                        <div style="font-weight:bold; font-size: 16px; color: var(--primary);"><?= $item['ranking_manual'] ?></div>
-                                    <?php else: ?>
-                                        <span style="color:#ccc;">-</span>
-                                    <?php endif; ?>
-                                </td>
-                                
-                                <td style="text-align:center; vertical-align:middle;">
                                     <span class="badge <?= $badge['class'] ?>">
                                         <i class="<?= $badge['icon'] ?>"></i> <?= $badge['label'] ?>
                                     </span>
-                                    <?php if ($item['status'] === 'survei_ulang' && $item['is_updated']): ?>
-                                        <div style="margin-top:8px;">
-                                            <span class="badge" style="background:#10B981; color:white; font-size:10px; padding: 4px 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.1);"><i class="fas fa-exclamation-circle"></i> Data Diperbarui</span>
-                                            <div style="font-size: 9px; color: #6B7280; margin-top: 3px;">Perlu Diproses Ulang</div>
-                                        </div>
-                                    <?php endif; ?>
                                     <?php if ($item['verifikator']): ?>
                                         <div style="font-size:10px; color:#888; margin-top:5px;" title="<?= $item['verified_at'] ?>">
                                             Oleh: <?= htmlspecialchars($item['verifikator']) ?>
@@ -261,7 +285,9 @@ if ($selectedPeriodeId) {
                                 <?php if ($role === 'pimpinan' && !$isArsip): ?>
                                 <td style="text-align:center; vertical-align:middle;">
                                     <div style="display: inline-flex; align-items: center; gap: 4px; justify-content: center; width: 100%;">
-                                        <?php if (!in_array($item['status'], ['disetujui', 'ditolak', 'survei_ulang'])): ?>
+                                        <?php if (!$isCalculated): ?>
+                                            <span style="color:#aaa; font-style:italic; font-size:12px;">Belum dihitung</span>
+                                        <?php elseif (!in_array($item['status'], ['disetujui', 'ditolak', 'survei_ulang'])): ?>
                                         <button type="button" class="btn btn-sm btn-primary" style="padding: 6px 12px; border-radius: 4px; display: inline-flex; align-items: center; gap: 6px; font-weight: 500; white-space: nowrap;" onclick="openVerifModal(<?= $item['alternatif_id'] ?>, '<?= htmlspecialchars(addslashes($item['nama_kk'])) ?>', '<?= $item['status'] ?>', '<?= htmlspecialchars(addslashes($item['catatan'] ?? '')) ?>')">
                                             <i class="fas fa-gavel" style="font-size: 11px;"></i> Beri Keputusan
                                         </button>
@@ -282,23 +308,138 @@ if ($selectedPeriodeId) {
                             
                             <!-- Catatan Row (if exists) -->
                             <?php if ($item['catatan']): ?>
-                            <tr style="background:#F9FAFB;">
-                                <td></td>
-                                <td colspan="<?= ($role === 'pimpinan' && !$isArsip) ? 5 : 4 ?>" style="padding: 8px 20px; font-size:12px;">
-                                    <div style="border-left: 3px solid #D1D5DB; padding-left:10px; color:#4B5563;">
-                                        <strong>Catatan Pimpinan:</strong> <i>"<?= htmlspecialchars($item['catatan']) ?>"</i>
-                                    </div>
-                                </td>
-                            </tr>
-                            <?php endif; ?>
-                            
-                            <?php endforeach; ?>
-                        </tbody>
-                    </table>
-                </div>
-            <?php endif; ?>
-        </div>
-    </div>
+                             <tr style="background:#F9FAFB;">
+                                 <td></td>
+                                 <td colspan="<?= ($role === 'pimpinan' && !$isArsip) ? 6 : 5 ?>" style="padding: 8px 20px; font-size:12px;">
+                                     <div style="border-left: 3px solid #D1D5DB; padding-left:10px; color:#4B5563;">
+                                         <strong>Catatan Pimpinan:</strong> <i>"<?= htmlspecialchars($item['catatan']) ?>"</i>
+                                     </div>
+                                 </td>
+                             </tr>
+                             <?php endif; ?>
+                             
+                             <?php endforeach; ?>
+                         </tbody>
+                     </table>
+                 </div>
+             <?php endif; ?>
+         </div>
+     </div>
+
+     <!-- ================================================================ -->
+     <!-- DASHBOARD EVALUASI AKURASI -->
+     <!-- ================================================================ -->
+     <!-- ================================================================ -->
+         <!-- DASHBOARD METRICS AS TABLE -->
+         <div class="card mt-4">
+             <?php if (!$hasManualData || empty($evaluasiSaved)): ?>
+             <div class="card-body text-center" style="padding: 40px 20px;">
+                 <i class="fas fa-chart-line fa-3x" style="color: #cbd5e1; margin-bottom: 15px;"></i>
+                 <h4 style="color: #475569; margin-bottom: 5px;">Akurasi Sistem Belum Tersedia</h4>
+                 <p style="color: #94a3b8; font-size: 14px; margin: 0;">Silakan verifikasi (Setujui) setidaknya 1 calon penerima untuk melihat ringkasan performa akurasi sistem terhadap kuota.</p>
+             </div>
+             <?php else: ?>
+             <div class="card-header">
+                 <h3 class="card-title">Ringkasan Performa Sistem (Akurasi Presisi Kuota)</h3>
+             </div>
+             <div class="card-body">
+                 <div class="alert alert-info-custom" style="padding: 10px 15px; font-size: 13px; margin-bottom: 20px;">
+                     <i class="fas fa-info-circle"></i> Tabel ini memperlihatkan persentase kecocokan <strong>Top-<?= $evaluasiSAW['top_n_value'] ?? 'N' ?> (Kuota: <?= $evaluasiSAW['top_n_value'] ?? 0 ?> orang)</strong> antara ranking Borda (SPK) dengan ketetapan kuota aktual yang disimpan.
+                 </div>
+                 <div class="table-responsive">
+                     <table class="table table-bordered">
+                         <thead style="background: var(--bg-main);">
+                             <tr>
+                                 <th>Metode / Sistem</th>
+                                 <th style="text-align:center; background:#FEF3C7; width: 30%;">Top-<?= $evaluasiSAW['top_n_value'] ?? 'N' ?> Match (Akurasi Kuota)</th>
+                             </tr>
+                         </thead>
+                         <tbody>
+                             <tr style="background: #F0FDF4;">
+                                 <td style="font-weight:bold; color:#065F46; font-size:16px;"><i class="fas fa-layer-group"></i> Performa Borda (Hasil Integrasi Akhir)</td>
+                                 <td style="text-align:center; font-weight:bold; color:#065F46; font-size:20px;"><?= number_format($evaluasiBORDA['top_n_match_pct'] ?? 0, 1) ?>%</td>
+                             </tr>
+                         </tbody>
+                     </table>
+                 </div>
+             </div>
+         </div>
+         
+         <!-- VISUAL COMPARISON TABLE -->
+         <div class="card mt-4">
+             <div class="card-header">
+                 <h3 class="card-title">Tabel Detail Keputusan Kuota & Hasil Akurasi</h3>
+             </div>
+             <div class="card-body p-0">
+                 <div class="table-responsive">
+                     <table class="table table-bordered mb-0">
+                         <thead style="background: #F9FAFB;">
+                             <tr>
+                                 <th>Alternatif</th>
+                                 <th style="text-align:center; background:#EFF6FF; width: 100px;">Rank SAW</th>
+                                 <th style="text-align:center; background:#F3E8FF; width: 100px;">Rank VIKOR</th>
+                                 <th style="text-align:center; background:#FEF3C7; width: 100px;">Rank Borda</th>
+                                 <th style="text-align:center; background:#ECFDF5; border-left: 2px solid #ccc; width: 180px;">Ketetapan Kuota</th>
+                                 <th style="text-align:center; width: 220px;">Status Match Borda</th>
+                             </tr>
+                         </thead>
+                         <tbody>
+                             <?php 
+                             if (isset($evaluasiBORDA['detail_data']['detail'])) {
+                                 $details = $evaluasiBORDA['detail_data']['detail'];
+                                 
+                                 $sawMap = [];
+                                 if (isset($evaluasiSAW['detail_data']['detail'])) {
+                                     foreach ($evaluasiSAW['detail_data']['detail'] as $s) {
+                                         $sawMap[$s['alternatif_id']] = $s;
+                                     }
+                                 }
+                                 $vikMap = [];
+                                 if (isset($evaluasiVIKOR['detail_data']['detail'])) {
+                                     foreach ($evaluasiVIKOR['detail_data']['detail'] as $v) {
+                                         $vikMap[$v['alternatif_id']] = $v;
+                                     }
+                                 }
+                                 
+                                 foreach ($details as $b): 
+                                     $altId = $b['alternatif_id'];
+                                     $s = $sawMap[$altId] ?? null;
+                                     $v = $vikMap[$altId] ?? null;
+                                     
+                                     $inQuota = $b['status_kuota'] == 1;
+                                     $isMatch = $b['match'];
+                             ?>
+                             <tr style="background: <?= $inQuota ? '#ECFDF5' : '#ffffff' ?>;">
+                                 <td style="padding: 12px 15px;"><?= htmlspecialchars($b['nama_kk']) ?></td>
+                                 <td style="text-align:center; color:#1E40AF; vertical-align:middle;"><?= $s['system_rank'] ?? '-' ?></td>
+                                 <td style="text-align:center; color:#6B21A8; vertical-align:middle;"><?= $v['system_rank'] ?? '-' ?></td>
+                                 <td style="text-align:center; font-weight:bold; color:#92400E; vertical-align:middle;"><?= $b['system_rank'] ?? '-' ?></td>
+                                 <td style="text-align:center; font-weight:bold; color:<?= $inQuota ? '#065F46' : '#9CA3AF' ?>; border-left: 2px solid #ccc; vertical-align:middle;">
+                                     <?= $inQuota ? '<span style="color:#059669;"><i class="fas fa-check-circle"></i> Masuk Kuota</span>' : '<span style="color:#9CA3AF;">-</span>' ?>
+                                 </td>
+                                 
+                                 <td style="text-align:center; vertical-align:middle;">
+                                     <?php if ($isMatch): ?>
+                                         <span class="badge" style="background:#10B981; color:#fff; padding:5px 10px; font-size:11px;">✅ Presisi</span>
+                                     <?php elseif ($inQuota && !$isMatch): ?>
+                                         <span class="badge" style="background:#F59E0B; color:#fff; padding:5px 10px; font-size:11px;">⚠️ Diluar Top-N</span>
+                                     <?php elseif (!$inQuota && $b['system_rank'] <= ($evaluasiBORDA['top_n_value'] ?? 0)): ?>
+                                         <span class="badge" style="background:#EF4444; color:#fff; padding:5px 10px; font-size:11px;">❌ Tidak Dipilih (Padahal Top-N)</span>
+                                     <?php else: ?>
+                                         <span style="color:#9CA3AF;">-</span>
+                                     <?php endif; ?>
+                                 </td>
+                             </tr>
+                             <?php 
+                                 endforeach; 
+                             }
+                             ?>
+                         </tbody>
+                     </table>
+                 </div>
+             </div>
+             <?php endif; ?>
+         </div>
 <?php endif; ?>
 
 <!-- Modal Verifikasi -->
@@ -354,6 +495,7 @@ if ($selectedPeriodeId) {
     function closeVerifModal() {
         document.getElementById('verifModal').style.display = 'none';
     }
+
 </script>
 <?php endif; ?>
 

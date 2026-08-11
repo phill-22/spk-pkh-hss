@@ -1,7 +1,7 @@
 # SPK Penentuan Penerima Bantuan PKH
 ### Dinas Sosial Kab. Hulu Sungai Selatan
 
-Sistem Pendukung Keputusan (SPK) berbasis web untuk menyeleksi dan merekomendasikan calon penerima bantuan Program Keluarga Harapan (PKH). Sistem ini dibangun menggunakan metode **SAW (Simple Additive Weighting)**, dan dilengkapi dengan komparasi menggunakan metode **VIKOR**.
+Sistem Pendukung Keputusan (SPK) berbasis web untuk menyeleksi dan merekomendasikan calon penerima bantuan Program Keluarga Harapan (PKH). Sistem ini dibangun menggunakan metode **SAW (Simple Additive Weighting)** dan **VIKOR**, yang kemudian digabungkan urutan peringkatnya menggunakan metode **Borda** untuk menghasilkan rekomendasi akhir yang sangat akurat.
 
 ---
 
@@ -9,11 +9,11 @@ Sistem Pendukung Keputusan (SPK) berbasis web untuk menyeleksi dan merekomendasi
 
 1. **Manajemen Periode & Calon Penerima**: Data terstruktur berdasarkan bulan dan tahun, memudahkan pengarsipan dan pelacakan historis. Petugas dapat mengelola warga berdasarkan wilayah tugas (Kecamatan/Desa).
 2. **Kriteria Dinamis**: Anda dapat menambah, mengubah, atau menghapus kriteria penilaian beserta sub-kriteria dan tipe inputnya (angka, opsi, atau mata uang).
-3. **Perhitungan Otomatis (SAW & VIKOR)**: Sistem secara otomatis menjalankan algoritma SPK dan menampilkan detail perhitungannya langkah demi langkah (*step-by-step* matriks).
+3. **Perhitungan Otomatis (SAW, VIKOR & Borda)**: Sistem secara otomatis menjalankan algoritma SPK dari normalisasi hingga perangkingan gabungan (Borda), serta menampilkan detail perhitungannya langkah demi langkah (*step-by-step* matriks).
 4. **Dashboard Informatif**: Ringkasan data statistik dalam bentuk visual (Chart.js) untuk memantau *progress* verifikasi dan persebaran data.
 5. **Verifikasi Pimpinan & Cetak Laporan (PDF)**: 
-   - **Pimpinan** dapat memverifikasi kelayakan dan memberikan catatan.
-   - Tersedia fitur cetak laporan resmi (Berita Acara, Laporan Calon Penerima, Hasil Verifikasi) berformat PDF lengkap dengan kop surat dan tanda tangan otomatis sesuai hak akses.
+   - **Pimpinan** dapat memverifikasi kelayakan, merubah status (Disetujui, Ditolak), atau meminta **Survei Ulang** kepada Petugas.
+   - Tersedia fitur cetak laporan resmi (Berita Acara, Laporan Calon Penerima, Hasil Verifikasi, dll) berformat PDF lengkap dengan kop surat dan tanda tangan otomatis.
 6. **Pop-up Notifikasi & Log Aktivitas**: Setiap aksi pengguna akan memunculkan pop-up notifikasi yang elegan, serta terekam ke dalam riwayat log sistem untuk menjaga rekam jejak.
 
 ---
@@ -56,17 +56,7 @@ Sistem Pendukung Keputusan (SPK) berbasis web untuk menyeleksi dan merekomendasi
 
 ---
 
-## 🔐 Akses Login Default
 
-Sistem menggunakan kontrol akses berbasis peran (*Role Based Access Control*).
-
-| Role | Username | Password | Deskripsi Hak Akses |
-|------|----------|----------|---------------------------|
-| **Admin** | `admin` | `password123` | Seluruh fitur teknis, pengaturan sistem, pengguna, dan log |
-| **Pimpinan** | `pimpinan` | `password123` | Memantau dashboard, verifikasi kelayakan, dan cetak laporan akhir |
-| **Petugas** | `petugas` | `password123` | Input data calon penerima sesuai wilayah, input nilai mentah, dan cetak laporan data calon |
-
----
 
 ## 📖 Cara Penggunaan Ringkas (Workflow)
 
@@ -75,9 +65,9 @@ Sistem menggunakan kontrol akses berbasis peran (*Role Based Access Control*).
 3. **Masukkan Calon Penerima** *(Petugas)*: Buka menu `Calon Penerima`, klik Tambah Data dan isi biodata warga sesuai wilayah tugas. 
 4. **Input Nilai** *(Petugas)*: Buka menu `Input Nilai Alternatif`. Masukkan skor/nilai nyata dari calon penerima untuk setiap kriteria.
 5. **Cetak Laporan Calon** *(Petugas)*: Petugas dapat mengecek hasil inputan di `Hasil Proses Nilai` dan langsung mencetak PDF laporan khusus petugas.
-6. **Cek Perhitungan SPK** *(Admin / Pimpinan)*: Lihat hasilnya di menu `Perhitungan SAW` dan `Perhitungan VIKOR`. 
-7. **Verifikasi** *(Pimpinan)*: Login sebagai Pimpinan, buka `Verifikasi Kelayakan`, lakukan evaluasi, lalu pilih opsi Setuju/Tolak kelayakan warga.
-8. **Cetak Laporan Resmi** *(Pimpinan / Admin)*: Buka menu `Laporan` untuk mengekspor hasil akhir persetujuan ke dalam bentuk PDF resmi (Berita Acara).
+6. **Cek Perhitungan SPK** *(Admin / Pimpinan)*: Lihat proses algoritmanya di menu `Perhitungan SAW`, `Perhitungan VIKOR`, dan `Perbandingan Borda`. 
+7. **Verifikasi** *(Pimpinan)*: Login sebagai Pimpinan, buka `Verifikasi Kelayakan`. Pimpinan akan melihat daftar *ranking* gabungan Borda lalu dapat memberikan status: **Disetujui, Ditolak, atau Survei Ulang**.
+8. **Survei Ulang** *(Petugas - Opsional)*: Jika ditugaskan Survei Ulang, Petugas dapat langsung memperbarui nilai kriteria warga tersebut di form input, sistem akan memberikan notifikasi otomatis kembali ke Pimpinan.
+9. **Cetak Laporan Resmi** *(Pimpinan / Admin)*: Buka menu `Laporan` untuk mengekspor hasil ke dalam bentuk PDF (Berita Acara, Hasil Verifikasi, Laporan SAW/VIKOR/Borda).
 
 ---
-**Dikembangkan untuk Dinas Sosial Kab. Hulu Sungai Selatan - 2026**

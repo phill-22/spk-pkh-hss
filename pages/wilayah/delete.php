@@ -14,14 +14,15 @@ if ($id) {
     try {
         if ($type === 'kecamatan') {
             $db->query("DELETE FROM wilayah_kecamatan WHERE id = ?", [$id]);
-            flash('success', 'Kecamatan berhasil dihapus beserta desanya.');
+            $_SESSION['flash_success'] = 'Kecamatan berhasil dihapus beserta desanya.';
         } else if ($type === 'desa') {
             $db->query("DELETE FROM wilayah_desa WHERE id = ?", [$id]);
-            flash('success', 'Desa berhasil dihapus.');
+            $_SESSION['flash_success'] = 'Desa berhasil dihapus.';
         }
     } catch (Exception $e) {
-        flash('error', 'Gagal menghapus data: ' . $e->getMessage());
+        $_SESSION['flash_error'] = 'Gagal menghapus data: ' . $e->getMessage();
     }
 }
 
-redirect('pages/wilayah/index.php');
+header("Location: index.php");
+exit;

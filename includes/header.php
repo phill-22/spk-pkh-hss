@@ -10,6 +10,11 @@ if (!$auth->isLoggedIn()) {
     exit;
 }
 
+require_once __DIR__ . '/../classes/Notifikasi.php';
+$notifikasiModel = new Notifikasi();
+$unreadNotif = $notifikasiModel->getUnread($_SESSION['user_id']);
+$unreadCount = count($unreadNotif);
+
 $role = $auth->getRole();
 $nama = $_SESSION['nama_lengkap'] ?? '';
 
@@ -27,12 +32,18 @@ if (!isset($_SESSION['active_periode_id']) && !empty($allPeriodes)) {
 
 $globalPeriodeId = $_SESSION['active_periode_id'] ?? null;
 $isArsip = false;
+$isSelesai = false;
+
 if ($globalPeriodeId === 'all') {
     $isArsip = true;
 } elseif ($globalPeriodeId) {
     foreach ($allPeriodes as $p) {
-        if ($p['id'] == $globalPeriodeId && $p['status'] === 'arsip') {
-            $isArsip = true;
+        if ($p['id'] == $globalPeriodeId) {
+            if ($p['status'] === 'arsip') {
+                $isArsip = true;
+            } elseif ($p['status'] === 'selesai') {
+                $isSelesai = true;
+            }
             break;
         }
     }
@@ -51,7 +62,7 @@ if ($globalPeriodeId && $globalPeriodeId !== 'all') {
                 "SELECT COUNT(a.id) as total 
                  FROM alternatif a 
                  JOIN verifikasi v ON a.id = v.alternatif_id AND v.periode_id = a.periode_id
-                 WHERE a.periode_id = ? AND a.wilayah = ? AND v.status = 'survei_ulang' AND (v.is_updated IS NULL OR v.is_updated = 0)",
+                 WHERE a.periode_id = ? AND a.wilayah = ? AND v.status = 'survei_ulang'",
                 [$globalPeriodeId, $wilayah]
             )->fetch()['total'];
             
@@ -66,28 +77,6 @@ if ($globalPeriodeId && $globalPeriodeId !== 'all') {
                     </div>
                 ";
             }
-        }
-    } elseif (in_array($role, ['pimpinan', 'admin'])) {
-        $countUpdated = $db->query(
-            "SELECT COUNT(a.id) as total 
-             FROM alternatif a 
-             JOIN verifikasi v ON a.id = v.alternatif_id AND v.periode_id = a.periode_id
-             WHERE a.periode_id = ? AND v.status = 'survei_ulang' AND v.is_updated = 1",
-            [$globalPeriodeId]
-        )->fetch()['total'];
-        
-        if ($countUpdated > 0) {
-            $url = ($role === 'pimpinan') ? base_url('pages/verifikasi/index.php') : base_url('pages/nilai/hasil.php');
-            $text = ($role === 'pimpinan') ? "Verifikasi Sekarang" : "Lihat Hasil";
-            $notificationHtml = "
-                <div style='background: #ecfdf5; border-left: 4px solid #10b981; padding: 12px 18px; margin-bottom: 20px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); display: flex; align-items: center; justify-content: space-between; gap: 15px;'>
-                    <div style='color: #065f46; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 8px;'>
-                        <i class='fas fa-info-circle' style='font-size: 14px;'></i>
-                        <span>Ada <strong>{$countUpdated}</strong> calon penerima survei ulang yang datanya telah diperbarui oleh petugas dan siap diproses ulang.</span>
-                    </div>
-                    <a href='{$url}' class='btn btn-xs btn-success' style='font-size: 11px; padding: 5px 12px; color: #fff; background: #10b981; border: none; border-radius: 4px; text-decoration: none; font-weight: 600; white-space: nowrap;'>{$text}</a>
-                </div>
-            ";
         }
     }
 }
@@ -132,6 +121,36 @@ if ($globalPeriodeId && $globalPeriodeId !== 'all') {
                         <input type="hidden" name="redirect_url" value="<?= htmlspecialchars($_SERVER['REQUEST_URI']) ?>">
                     </form>
 
+                    <!-- Notifications Dropdown -->
+                    <div class="dropdown" style="position: relative; margin-right: 15px;">
+                        <a href="#" class="notif-bell" style="color: #64748b; font-size: 20px; text-decoration: none; position: relative;" onclick="toggleNotif(event)">
+                            <i class="fas fa-bell"></i>
+                            <?php if ($unreadCount > 0): ?>
+                                <span style="position: absolute; top: -5px; right: -8px; background: #ef4444; color: white; border-radius: 50%; padding: 2px 6px; font-size: 10px; font-weight: bold;"><?= $unreadCount ?></span>
+                            <?php endif; ?>
+                        </a>
+                        <div id="notifDropdown" style="display: none; position: absolute; top: 100%; right: -50px; width: 300px; background: white; border: 1px solid #e2e8f0; border-radius: 8px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); z-index: 1000; margin-top: 10px; padding: 0;">
+                            <div style="padding: 10px 15px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;">
+                                <strong style="font-size: 14px; color: #334155;">Notifikasi</strong>
+                                <?php if ($unreadCount > 0): ?>
+                                    <a href="#" onclick="markAllRead(event)" style="font-size: 12px; color: #3b82f6; text-decoration: none;">Tandai semua dibaca</a>
+                                <?php endif; ?>
+                            </div>
+                            <div style="max-height: 300px; overflow-y: auto;">
+                                <?php if (empty($unreadNotif)): ?>
+                                    <div style="padding: 20px; text-align: center; color: #94a3b8; font-size: 13px;">Belum ada notifikasi baru</div>
+                                <?php else: ?>
+                                    <?php foreach ($unreadNotif as $n): ?>
+                                        <a href="<?= htmlspecialchars($n['link'] ?? '#') ?>" onclick="markRead(event, <?= $n['id'] ?>, this.href)" style="display: block; padding: 12px 15px; border-bottom: 1px solid #f1f5f9; text-decoration: none; color: #334155; font-size: 13px; background: #eff6ff; transition: background 0.2s;">
+                                            <div style="margin-bottom: 4px;"><?= htmlspecialchars($n['pesan']) ?></div>
+                                            <div style="font-size: 11px; color: #64748b;"><i class="far fa-clock"></i> <?= date('d M Y H:i', strtotime($n['created_at'])) ?></div>
+                                        </a>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="user-info">
                         <i class="fas fa-user-circle"></i> <?= htmlspecialchars($nama) ?> (<?= ucfirst($role) ?>)
                     </div>
@@ -141,3 +160,13 @@ if ($globalPeriodeId && $globalPeriodeId !== 'all') {
             </header>
             <div class="content-wrapper">
                 <?= $notificationHtml ?>
+                
+                <?php if (isset($_SESSION['flash_success'])): ?>
+                    <div class="alert alert-success" style="display:none;"><?= htmlspecialchars($_SESSION['flash_success']) ?></div>
+                    <?php unset($_SESSION['flash_success']); ?>
+                <?php endif; ?>
+
+                <?php if (isset($_SESSION['flash_error'])): ?>
+                    <div class="alert alert-danger" style="display:none;"><?= htmlspecialchars($_SESSION['flash_error']) ?></div>
+                    <?php unset($_SESSION['flash_error']); ?>
+                <?php endif; ?>

@@ -25,6 +25,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $role = $_POST['role'];
     $password = $_POST['password'] ?? '';
 
+    // Cek ketersediaan pimpinan
+    $pimpinanExists = $db->query("SELECT id FROM users WHERE role = 'pimpinan'")->fetch();
+    
+    if ($role === 'pimpinan' && $pimpinanExists && $pimpinanExists['id'] != $id) {
+        $error = "Role Pimpinan hanya boleh diisi oleh 1 orang!";
+    }
+
     // Validasi username unique
     $check = $db->query("SELECT id FROM users WHERE username = ? AND id != ?", [$username, $id])->fetch();
     // Validasi nip unique
@@ -47,9 +54,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $db->query("UPDATE users SET username=?, nama_lengkap=?, nip=?, jabatan=?, role=?, wilayah=? WHERE id=?", 
                 [$username, $nama_lengkap, $nip, $jabatan, $role, $wilayah, $id]);
         }
-        $auth->logActivity($_SESSION['user_id'], 'Perbarui Pengguna', "Memperbarui data pengguna: $nama_lengkap");
+        $auth->logActivity($_SESSION['user_id'], 'Ubah Pengguna', "Memperbarui data pengguna: $nama_lengkap ($role)");
         
-        header("Location: index.php");
+        header("Location: index.php?msg=updated");
         exit;
     }
 }
@@ -115,11 +122,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <div class="form-group" style="margin-bottom: 20px;">
                     <label style="font-weight: 500; margin-bottom: 8px; display: block;">Hak Akses (Role) <span class="required" style="color:red;">*</span></label>
                     <?php $current_role = isset($_POST['role']) ? $_POST['role'] : $user['role']; ?>
+                    <?php
+                    $pimpinanExists = $db->query("SELECT id FROM users WHERE role = 'pimpinan'")->fetch();
+                    $disablePimpinan = ($pimpinanExists && $pimpinanExists['id'] != $id) ? 'disabled' : '';
+                    $pimpinanText = ($pimpinanExists && $pimpinanExists['id'] != $id) ? 'Pimpinan (Sudah Terisi)' : 'Pimpinan';
+                    ?>
                     <select name="role" class="form-control" required style="background: #f8fafc;">
                         <option value="">-- Pilih Role --</option>
                         <option value="admin" <?= ($current_role == 'admin') ? 'selected' : '' ?>>Admin</option>
                         <option value="petugas" <?= ($current_role == 'petugas') ? 'selected' : '' ?>>Petugas Lapangan</option>
-                        <option value="pimpinan" <?= ($current_role == 'pimpinan') ? 'selected' : '' ?>>Pimpinan</option>
+                        <option value="pimpinan" <?= ($current_role == 'pimpinan') ? 'selected' : '' ?> <?= $disablePimpinan ?>><?= $pimpinanText ?></option>
                     </select>
                 </div>
                 

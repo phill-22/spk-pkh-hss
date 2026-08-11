@@ -17,6 +17,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $password = $_POST['password'] ?? '';
     
     if ($auth->login($username, $password)) {
+        $roleName = "Pengguna";
+        if ($_SESSION['role'] === 'admin') $roleName = "Admin";
+        elseif ($_SESSION['role'] === 'petugas') $roleName = "Petugas Lapangan";
+        elseif ($_SESSION['role'] === 'pimpinan') $roleName = "Pimpinan";
+        
+        $_SESSION['flash_success'] = "Selamat datang $roleName, Anda berhasil login!";
         header('Location: pages/dashboard.php');
         exit;
     } else {
@@ -94,6 +100,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 pwd.type = "password";
             }
         }
+
+        // Kustomisasi pesan error validasi HTML5 form
+        document.addEventListener('DOMContentLoaded', function() {
+            const requiredElements = document.querySelectorAll('input[required], select[required], textarea[required]');
+            requiredElements.forEach(el => {
+                el.addEventListener('invalid', function(e) {
+                    if (this.validity.valueMissing) {
+                        this.setCustomValidity('Harap Isi Bidang Ini');
+                    }
+                });
+                
+                const clearValidity = function() {
+                    this.setCustomValidity('');
+                };
+                el.addEventListener('input', clearValidity);
+                el.addEventListener('change', clearValidity);
+            });
+        });
     </script>
 </body>
 </html>

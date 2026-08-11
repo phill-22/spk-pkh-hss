@@ -6,9 +6,16 @@ $auth->checkAccess(['admin']);
 $db = Database::getInstance();
 
 // Handle messages from URL
-if (isset($_GET['msg']) && $_GET['msg'] === 'deleted') {
-    $msg = "Pengguna berhasil dihapus.";
+if (isset($_GET['msg'])) {
+    if ($_GET['msg'] === 'deleted') {
+        $msg = "Pengguna berhasil dihapus.";
+    } elseif ($_GET['msg'] === 'created') {
+        $msg = "Pengguna baru berhasil ditambahkan.";
+    } elseif ($_GET['msg'] === 'updated') {
+        $msg = "Data pengguna berhasil diperbarui.";
+    }
 }
+
 if (isset($_GET['error']) && $_GET['error'] === 'self_delete') {
     $error = "Anda tidak dapat menghapus akun Anda sendiri.";
 }
@@ -65,7 +72,7 @@ $users = $db->query("SELECT * FROM users ORDER BY created_at DESC")->fetchAll();
                             <?php if ($u['id'] != $_SESSION['user_id']): ?>
                             <form action="delete.php" method="POST" class="delete-form" style="display:inline;">
                                 <input type="hidden" name="id" value="<?= $u['id'] ?>">
-                                <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('Yakin ingin menghapus pengguna ini?');"><i class="fas fa-trash"></i> Hapus</button>
+                                <button type="submit" class="btn btn-sm btn-danger"><i class="fas fa-trash"></i> Hapus</button>
                             </form>
                             <?php endif; ?>
                         </td>

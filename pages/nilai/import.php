@@ -46,8 +46,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['file_csv'])) {
 
 // Get active criteria for instructions
 $db = Database::getInstance();
-$kriteria = $db->query("SELECT kode, nama FROM kriteria WHERE status = 'aktif' ORDER BY ranking ASC")->fetchAll();
+$rawKriteria = $db->query("SELECT kode, nama FROM kriteria WHERE status = 'aktif' ORDER BY ranking ASC")->fetchAll();
+
+$kriteria = [];
+$seenCodes = [];
+foreach ($rawKriteria as $k) {
+    if (!in_array($k['kode'], $seenCodes)) {
+        $seenCodes[] = $k['kode'];
+        $kriteria[] = $k;
+    }
+}
 ?>
+
 
 <div class="page-header">
     <div>
@@ -56,8 +66,8 @@ $kriteria = $db->query("SELECT kode, nama FROM kriteria WHERE status = 'aktif' O
     </div>
 </div>
 
-<div class="row">
-    <div class="col-md-6">
+<div style="display: flex; flex-wrap: wrap; gap: 20px; width: 100%;">
+    <div style="flex: 1 1 min(100%, 500px);">
         <div class="card">
             <div class="card-header">
                 <h3 class="card-title">Form Import CSV</h3>
@@ -97,19 +107,19 @@ $kriteria = $db->query("SELECT kode, nama FROM kriteria WHERE status = 'aktif' O
 
                     <div class="form-group">
                         <label for="file_csv">File CSV <span class="required">*</span></label>
-                        <input type="file" id="file_csv" name="file_csv" class="form-control" accept=".csv" required style="padding: 9px 12px;">
+                        <input type="file" id="file_csv" name="file_csv" class="form-control" accept=".csv" required style="padding: 9px 12px; height: auto;">
                         <small class="form-hint">Format header CSV harus sesuai dengan nama atau kode kriteria.</small>
                     </div>
 
-                    <div class="form-actions">
-                        <button type="submit" class="btn btn-warning"><i class="fas fa-upload"></i> Proses Import</button>
+                    <div class="form-actions" style="margin-top: 25px;">
+                        <button type="submit" class="btn btn-warning" style="width: 100%;"><i class="fas fa-upload"></i> Proses Import</button>
                     </div>
                 </form>
             </div>
         </div>
     </div>
     
-    <div class="col-md-6">
+    <div style="flex: 1 1 min(100%, 500px);">
         <div class="card">
             <div class="card-header">
                 <h3 class="card-title"><i class="fas fa-info-circle"></i> Petunjuk Import CSV</h3>
@@ -117,18 +127,18 @@ $kriteria = $db->query("SELECT kode, nama FROM kriteria WHERE status = 'aktif' O
             <div class="card-body">
                 <p>Gunakan file spreadsheet (Excel) dan simpan sebagai <strong>CSV (Comma Delimited)</strong>.</p>
                 <p>Kolom yang <strong>WAJIB</strong> ada di baris pertama (Header):</p>
-                <ul>
+                <ul style="line-height: 1.8;">
                     <li><code>nik</code> (16 digit angka NIK yang sudah ada di data calon penerima periode ini)</li>
                 </ul>
-                <p>Kolom Kriteria yang dapat diinput (gunakan salah satu: Kode atau Nama):</p>
-                <ul>
+                <p style="margin-top: 15px;">Kolom Kriteria yang dapat diinput (gunakan salah satu: Kode atau Nama):</p>
+                <ul style="line-height: 1.8;">
                     <?php foreach ($kriteria as $k): ?>
                     <li><code><?= htmlspecialchars($k['kode']) ?></code> ATAU <code><?= htmlspecialchars($k['nama']) ?></code></li>
                     <?php endforeach; ?>
                 </ul>
                 
-                <p style="margin-top: 15px; font-weight: 600;">Contoh Format File:</p>
-                <div style="background: #F8FAFC; padding: 10px; border: 1px solid var(--border); border-radius: 4px; overflow-x: auto; font-family: monospace; font-size: 12px; white-space: pre-wrap;">
+                <p style="margin-top: 20px; font-weight: 600;">Contoh Format File:</p>
+                <div style="background: #F8FAFC; padding: 15px; border: 1px solid var(--border); border-radius: 6px; overflow-x: auto; font-family: monospace; font-size: 13px; white-space: pre-wrap; line-height: 1.6;">
 nik,<?= implode(',', array_column($kriteria, 'kode')) ?> 
 6306012345678901,Sangat Layak,1000000,2,Listrik 450W
 6306012345678902,Tidak Layak,500000,4,Tidak Ada Listrik

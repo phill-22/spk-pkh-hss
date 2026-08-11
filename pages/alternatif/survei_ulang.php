@@ -59,24 +59,17 @@ $listSurveiUlang = $verifikasiModel->getListForVerification($globalPeriodeId, 's
                                 <td><strong><?= htmlspecialchars($item['nama_kk']) ?></strong></td>
                                 <td><?= htmlspecialchars($item['alamat']) ?></td>
                                 <td>
-                                    <div class="alert alert-warning mb-0" style="padding: 5px 10px; font-size: 13px;">
-                                        <i class="fas fa-exclamation-triangle"></i> <?= htmlspecialchars($item['catatan'] ?: 'Tidak ada catatan khusus') ?>
-                                    </div>
+                                    <div class="note-box-warning mb-0" style="padding: 5px 10px; font-size: 13px; background:#FFF7ED; border:1px solid #FED7AA; border-radius:4px; color:#9A3412;">
+    <i class="fas fa-exclamation-triangle"></i> <?= htmlspecialchars($item['catatan'] ?: 'Tidak ada catatan khusus') ?>
+</div>
                                 </td>
                                 <td style="font-size: 13px; color: #666;">
                                     <?= $item['verified_at'] ? date('d M Y H:i', strtotime($item['verified_at'])) : '-' ?>
                                 </td>
                                 <td class="text-center">
-                                    <?php if ($item['is_updated']): ?>
-                                        <div class="mb-2"><span class="badge badge-success" style="font-size: 11px;"><i class="fas fa-check-circle"></i> Data Telah Diupdate</span></div>
-                                        <a href="<?= base_url('pages/nilai/index.php?search=' . urlencode($item['nik'])) ?>" class="btn btn-sm btn-outline-primary" title="Update Nilai Lagi">
-                                            <i class="fas fa-edit"></i> Update Nilai Lagi
-                                        </a>
-                                    <?php else: ?>
                                         <a href="<?= base_url('pages/nilai/index.php?search=' . urlencode($item['nik'])) ?>" class="btn btn-sm btn-primary" title="Update Nilai">
                                             <i class="fas fa-edit"></i> Update Nilai
                                         </a>
-                                    <?php endif; ?>
                                 </td>
                             </tr>
                         <?php endforeach; ?>

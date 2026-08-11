@@ -105,21 +105,15 @@ class NilaiAlternatif {
 
         if ($check) {
             $this->db->query(
-                "UPDATE nilai_alternatif SET raw_data = ?, nilai = ?, sumber_nilai = 'manual' WHERE id = ?",
+                "UPDATE nilai_alternatif SET raw_data = ?, nilai = ? WHERE id = ?",
                 [(string)$rawData, $nilaiMapped, $check['id']]
             );
         } else {
             $this->db->query(
-                "INSERT INTO nilai_alternatif (alternatif_id, kriteria_id, raw_data, nilai, sumber_nilai) VALUES (?, ?, ?, ?, 'manual')",
+                "INSERT INTO nilai_alternatif (alternatif_id, kriteria_id, raw_data, nilai) VALUES (?, ?, ?, ?)",
                 [$alternatifId, $kriteriaId, (string)$rawData, $nilaiMapped]
             );
         }
-
-        // Flag verifikasi as updated if it's currently survei_ulang
-        $this->db->query(
-            "UPDATE verifikasi SET is_updated = 1 WHERE alternatif_id = ? AND status = 'survei_ulang'",
-            [$alternatifId]
-        );
     }
 
     /**
@@ -127,11 +121,19 @@ class NilaiAlternatif {
      * $nilaiData is associative array [kriteria_id => nilai]
      */
     public function saveBulk($alternatifId, $nilaiData) {
+        $errors = [];
         foreach ($nilaiData as $kriteriaId => $nilai) {
             if ($nilai !== '' && $nilai !== null) {
-                $this->saveNilai($alternatifId, $kriteriaId, (string)$nilai);
+                try {
+                    $this->saveNilai($alternatifId, $kriteriaId, (string)$nilai);
+                } catch (\Exception $e) {
+                    $kriteriaInfo = $this->db->query("SELECT nama FROM kriteria WHERE id = ?", [$kriteriaId])->fetch();
+                    $kriteriaNama = $kriteriaInfo ? $kriteriaInfo['nama'] : "Kriteria";
+                    $errors[] = "$kriteriaNama: " . $e->getMessage();
+                }
             }
         }
+        return $errors;
     }
 
     /**
@@ -214,6 +216,11 @@ class NilaiAlternatif {
         while (($row = fgetcsv($handle, 0, ',')) !== false) {
             $rowNum++;
             
+            // Skip empty rows
+            if (empty(array_filter($row))) {
+                continue;
+            }
+
             $data = array_combine($header, array_pad($row, count($header), ''));
             $nik = trim($data['nik'] ?? '');
             
@@ -247,8 +254,10 @@ class NilaiAlternatif {
                     try {
                         $this->saveNilai($alternatifId, $kriteriaId, $val);
                         $hasSuccess = true;
-                    } catch (Exception $e) {
-                        $result['errors'][] = "Baris $rowNum (Kriteria ID $kriteriaId): " . $e->getMessage();
+                    } catch (\Exception $e) {
+                        $kriteriaInfo = $this->db->query("SELECT nama FROM kriteria WHERE id = ?", [$kriteriaId])->fetch();
+                        $kriteriaNama = $kriteriaInfo ? $kriteriaInfo['nama'] : "Kriteria";
+                        $result['errors'][] = "Baris $rowNum ($kriteriaNama): " . $e->getMessage();
                     }
                 }
             }

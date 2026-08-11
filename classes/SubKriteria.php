@@ -107,6 +107,6 @@ class SubKriteria {
         }
 
         // Fallback if no rule matched
-        return 0;
+        throw new \Exception("Nilai '$rawData' di luar batas aturan penilaian");
     }
 }

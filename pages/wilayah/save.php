@@ -16,22 +16,25 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         if ($type === 'kecamatan') {
             if ($id) {
                 $db->query("UPDATE wilayah_kecamatan SET nama = ? WHERE id = ?", [$nama, $id]);
+                $_SESSION['flash_success'] = 'Data Kecamatan berhasil diperbarui.';
             } else {
                 $db->query("INSERT INTO wilayah_kecamatan (nama) VALUES (?)", [$nama]);
+                $_SESSION['flash_success'] = 'Data Kecamatan baru berhasil ditambahkan.';
             }
         } else if ($type === 'desa') {
             $kecamatan_id = $_POST['kecamatan_id'] ?? null;
             if ($id) {
                 $db->query("UPDATE wilayah_desa SET kecamatan_id = ?, nama = ? WHERE id = ?", [$kecamatan_id, $nama, $id]);
+                $_SESSION['flash_success'] = 'Data Desa berhasil diperbarui.';
             } else {
                 $db->query("INSERT INTO wilayah_desa (kecamatan_id, nama) VALUES (?, ?)", [$kecamatan_id, $nama]);
+                $_SESSION['flash_success'] = 'Data Desa baru berhasil ditambahkan.';
             }
         }
-        
-        flash('success', 'Data wilayah berhasil disimpan.');
     } catch (Exception $e) {
-        flash('error', 'Gagal menyimpan data wilayah: ' . $e->getMessage());
+        $_SESSION['flash_error'] = 'Gagal menyimpan data wilayah: ' . $e->getMessage();
     }
 }
 
-redirect('pages/wilayah/index.php');
+header("Location: index.php");
+exit;

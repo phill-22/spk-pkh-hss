@@ -126,8 +126,7 @@ $msg = $_GET['msg'] ?? '';
                                 </a>
                                 <form action="delete.php" method="POST" class="delete-form" style="display:inline;">
                                     <input type="hidden" name="id" value="<?= $p['id'] ?>">
-                                    <button type="submit" class="btn btn-sm btn-danger" title="Hapus"
-                                            onclick="return confirm('Yakin hapus periode <?= htmlspecialchars($p['nama']) ?>?');">
+                                    <button type="submit" class="btn btn-sm btn-danger" title="Hapus">
                                         <i class="fas fa-trash"></i>
                                     </button>
                                 </form>

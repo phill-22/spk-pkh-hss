@@ -259,8 +259,7 @@ if (!$isReadOnly && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['actio
                                         <i class="fas fa-edit"></i>
                                     </button>
                                     <a href="pengaturan_nilai.php?delete_rule=<?= $rule['id'] ?>" 
-                                       class="btn btn-sm btn-danger" 
-                                       onclick="return confirm('Yakin hapus aturan ini?')"
+                                       class="btn btn-sm btn-danger btn-delete" 
                                        title="Hapus Aturan">
                                         <i class="fas fa-trash-alt"></i>
                                     </a>

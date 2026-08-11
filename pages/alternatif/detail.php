@@ -99,8 +99,8 @@ $isReadOnly = ($role === 'pimpinan' || $isArsip);
             </div>
             <div class="card-body">
                 <?php if (empty($nilaiList)): ?>
-                    <div class="alert alert-warning" style="margin:0;">
-                        <i class="fas fa-exclamation-triangle"></i> Belum ada nilai kriteria yang diinput. 
+                    <div style="padding: 15px; background-color: #fff3cd; color: #856404; border: 1px solid #ffeeba; border-radius: 4px; margin: 0;">
+                        <i class="fas fa-exclamation-triangle"></i> Data belum ada.
                     </div>
                 <?php else: ?>
                     <div class="table-responsive">
@@ -149,8 +149,8 @@ $isReadOnly = ($role === 'pimpinan' || $isArsip);
             </div>
             <div class="card-body">
                 <?php if (empty($nilaiList)): ?>
-                    <div class="alert alert-warning" style="margin:0;">
-                        <i class="fas fa-exclamation-triangle"></i> Belum ada nilai kriteria yang diinput. 
+                    <div style="padding: 15px; background-color: #fff3cd; color: #856404; border: 1px solid #ffeeba; border-radius: 4px; margin: 0;">
+                        <i class="fas fa-exclamation-triangle"></i> Data belum ada. 
                         <?php if (!$isReadOnly): ?>
                         Silakan ke menu <strong>Input Nilai Alternatif</strong>.
                         <?php endif; ?>
@@ -162,8 +162,7 @@ $isReadOnly = ($role === 'pimpinan' || $isArsip);
                                 <tr>
                                     <th>Kode</th>
                                     <th>Kriteria</th>
-                                    <th>Nilai Konversi</th>
-                                    <th>Sumber</th>
+                                    <th>Nilai Bobot</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -172,11 +171,6 @@ $isReadOnly = ($role === 'pimpinan' || $isArsip);
                                     <td><strong><?= $n['kode'] ?></strong></td>
                                     <td><?= htmlspecialchars($n['kriteria_nama']) ?></td>
                                     <td><strong><?= $n['nilai'] ?></strong></td>
-                                    <td>
-                                        <span class="badge badge-sumber-<?= $n['sumber_nilai'] ?>">
-                                            <?= $n['sumber_nilai'] === 'manual' ? '✏️ Manual' : '🤖 CV' ?>
-                                        </span>
-                                    </td>
                                 </tr>
                                 <?php endforeach; ?>
                             </tbody>

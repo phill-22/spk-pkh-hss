@@ -79,8 +79,23 @@ if ($matriks) {
     <?php endif; ?>
 </div>
 
-<?php if (isset($_GET['msg']) && $_GET['msg'] === 'saved'): ?>
-    <div class="alert alert-success"><i class="fas fa-check-circle"></i> Data nilai berhasil disimpan dan diproses oleh sistem.</div>
+<?php if (isset($_GET['msg'])): ?>
+    <?php if ($_GET['msg'] === 'saved'): ?>
+        <div class="alert alert-success"><i class="fas fa-check-circle"></i> Data nilai berhasil diproses.</div>
+    <?php elseif ($_GET['msg'] === 'imported'): ?>
+        <?php 
+        $count = $_GET['count'] ?? 0;
+        $skipped = $_GET['skipped'] ?? 0;
+        ?>
+        <div class="alert alert-success"><i class="fas fa-check-circle"></i> Import berhasil: <?= $count ?> data diinput, <?= $skipped ?> dilewati (duplikat/sudah ada).</div>
+    <?php endif; ?>
+<?php endif; ?>
+
+<?php if (isset($_SESSION['flash_warning'])): ?>
+    <div class="alert alert-warning">
+        <i class="fas fa-exclamation-triangle"></i> <?= $_SESSION['flash_warning'] ?>
+    </div>
+    <?php unset($_SESSION['flash_warning']); ?>
 <?php endif; ?>
 
 <!-- Periode dipilih dari header global -->

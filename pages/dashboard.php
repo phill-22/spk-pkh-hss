@@ -115,7 +115,7 @@ if ($periodeId && $periodeId !== 'all') {
     $labelMenunggu = "Menunggu $pctMenunggu% (Jumlah $totalMenunggu)";
 
     // Get latest evaluasi results for this periode (Borda)
-    $evalBorda = $db->query("SELECT * FROM evaluasi WHERE metode = 'BORDA' AND periode_id = ? ORDER BY id DESC LIMIT 1", [$periodeId])->fetch();
+    $evalBorda = $db->query("SELECT * FROM evaluasi WHERE periode_id = ? ORDER BY id DESC LIMIT 1", [$periodeId])->fetch();
     $akurasiBORDA = $evalBorda ? $evalBorda['top_n_match_pct'] : 0;
 } elseif ($periodeId === 'all') {
     // Global stats across all periodes
@@ -145,7 +145,7 @@ if ($periodeId && $periodeId !== 'all') {
     }
     
     // Average accuracy across all evaluated periodes
-    $evalBorda = $db->query("SELECT AVG(top_n_match_pct) as avg_ak FROM evaluasi WHERE metode = 'BORDA'")->fetch();
+    $evalBorda = $db->query("SELECT AVG(top_n_match_pct) as avg_ak FROM evaluasi")->fetch();
     $akurasiBORDA = $evalBorda['avg_ak'] ?? 0;
     
     // Calculate percentages for chart labels globally

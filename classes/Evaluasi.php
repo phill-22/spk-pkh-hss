@@ -13,10 +13,28 @@ class Evaluasi {
     // DATA MANUAL CRUD
     // ================================================================
 
+    private function initDataManualTable() {
+        $this->db->query("
+            CREATE TABLE IF NOT EXISTS `data_manual` (
+              `id` int(11) NOT NULL AUTO_INCREMENT,
+              `periode_id` int(11) NOT NULL,
+              `alternatif_id` int(11) NOT NULL,
+              `status_kuota` tinyint(1) NOT NULL DEFAULT 0,
+              `ranking_manual` int(11) NOT NULL DEFAULT 0,
+              PRIMARY KEY (`id`),
+              KEY `periode_id` (`periode_id`),
+              KEY `alternatif_id` (`alternatif_id`),
+              FOREIGN KEY (`periode_id`) REFERENCES `periode` (`id`) ON DELETE CASCADE,
+              FOREIGN KEY (`alternatif_id`) REFERENCES `alternatif` (`id`) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+        ");
+    }
+
     /**
      * Get all manual data for a periode
      */
     public function getDataManual($periodeId) {
+        $this->initDataManualTable();
         return $this->db->query(
             "SELECT dm.*, a.nama_kk, a.nik
              FROM data_manual dm
@@ -76,6 +94,7 @@ class Evaluasi {
      * Save/update manual data for a single alternatif
      */
     public function saveStatusKuota($periodeId, $alternatifId, $statusKuota, $rankingManual = 0) {
+        $this->initDataManualTable();
         $check = $this->db->query(
             "SELECT id FROM data_manual WHERE periode_id = ? AND alternatif_id = ?",
             [$periodeId, $alternatifId]
@@ -95,6 +114,7 @@ class Evaluasi {
     }
 
     public function setAllKuota($periodeId, $alternatifIds) {
+        $this->initDataManualTable();
         $bordaRanks = $this->getBordaRankings($periodeId);
         
         // Reset all to 0 first
@@ -111,6 +131,7 @@ class Evaluasi {
      * Delete single manual data
      */
     public function deleteDataManual($id) {
+        $this->initDataManualTable();
         $this->db->query("DELETE FROM data_manual WHERE id = ?", [$id]);
     }
 
@@ -118,15 +139,13 @@ class Evaluasi {
      * Clear all manual data for a periode
      */
     public function clearDataManual($periodeId) {
+        $this->initDataManualTable();
         $this->db->query("DELETE FROM data_manual WHERE periode_id = ?", [$periodeId]);
     }
 
-    /**
-     * Check if manual data exists for a periode
-     */
     public function hasManualData($periodeId) {
         $result = $this->db->query(
-            "SELECT COUNT(*) as total FROM data_manual WHERE periode_id = ?",
+            "SELECT COUNT(*) as total FROM verifikasi WHERE periode_id = ? AND status = 'disetujui'",
             [$periodeId]
         )->fetch();
         return (int)$result['total'] > 0;
@@ -184,12 +203,9 @@ class Evaluasi {
         return $map;
     }
 
-    /**
-     * Get Manual Quota (status_kuota = 1)
-     */
     public function getManualKuota($periodeId) {
         $rows = $this->db->query(
-            "SELECT alternatif_id FROM data_manual WHERE periode_id = ? AND status_kuota = 1",
+            "SELECT alternatif_id FROM verifikasi WHERE periode_id = ? AND status = 'disetujui'",
             [$periodeId]
         )->fetchAll();
 
@@ -282,37 +298,17 @@ class Evaluasi {
     public function evaluateAndSave($periodeId) {
         $this->db->query("DELETE FROM evaluasi WHERE periode_id = ?", [$periodeId]);
 
-        $resultSaw = $this->evaluate($periodeId, 'SAW');
-        $resultVikor = $this->evaluate($periodeId, 'VIKOR');
         $resultBorda = $this->evaluate($periodeId, 'BORDA');
 
-        if ($resultSaw) {
-            $this->db->query(
-                "INSERT INTO evaluasi (periode_id, metode, exact_match_pct, top_n_match_pct, spearman_correlation)
-                 VALUES (?, 'SAW', 0, ?, 0)",
-                [$periodeId, $resultSaw['top_n_match_pct']]
-            );
-        }
-
-        if ($resultVikor) {
-            $this->db->query(
-                "INSERT INTO evaluasi (periode_id, metode, exact_match_pct, top_n_match_pct, spearman_correlation)
-                 VALUES (?, 'VIKOR', 0, ?, 0)",
-                [$periodeId, $resultVikor['top_n_match_pct']]
-            );
-        }
-        
         if ($resultBorda) {
             $this->db->query(
-                "INSERT INTO evaluasi (periode_id, metode, exact_match_pct, top_n_match_pct, spearman_correlation)
-                 VALUES (?, 'BORDA', 0, ?, 0)",
+                "INSERT INTO evaluasi (periode_id, top_n_match_pct)
+                 VALUES (?, ?)",
                 [$periodeId, $resultBorda['top_n_match_pct']]
             );
         }
 
         return [
-            'SAW' => $resultSaw,
-            'VIKOR' => $resultVikor,
             'BORDA' => $resultBorda
         ];
     }
@@ -322,7 +318,7 @@ class Evaluasi {
      */
     public function getSavedEvaluation($periodeId) {
         return $this->db->query(
-            "SELECT * FROM evaluasi WHERE periode_id = ? ORDER BY metode ASC",
+            "SELECT * FROM evaluasi WHERE periode_id = ?",
             [$periodeId]
         )->fetchAll();
     }
@@ -333,6 +329,7 @@ class Evaluasi {
      * Get list of alternatif for a periode (for manual data input form)
      */
     public function getAlternatifForPeriode($periodeId) {
+        $this->initDataManualTable();
         $alts = $this->db->query(
             "SELECT a.id, a.nik, a.nama_kk, 
                     dm.status_kuota,

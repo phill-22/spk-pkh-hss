@@ -106,7 +106,7 @@ $current_dir = basename(dirname($_SERVER['PHP_SELF']));
 
         <li>
             <a href="<?= base_url('pages/perhitungan/perbandingan.php') ?>" class="<?= ($current_dir == 'perhitungan' && basename($_SERVER['PHP_SELF']) == 'perbandingan.php') ? 'active' : '' ?>">
-                <i class="fas fa-balance-scale"></i> <span class="menu-text">Perbandingan Hasil</span>
+                <i class="fas fa-balance-scale"></i> <span class="menu-text">Hasil Akhir</span>
             </a>
         </li>
         <?php endif; ?>
@@ -143,14 +143,8 @@ $current_dir = basename(dirname($_SERVER['PHP_SELF']));
         </li>
         
         <li>
-            <a href="<?= base_url('pages/evaluasi/index.php') ?>" class="<?= $current_dir == 'evaluasi' ? 'active' : '' ?>">
-                <i class="fas fa-chart-line"></i> <span class="menu-text">Evaluasi Akurasi</span>
-            </a>
-        </li>
-        
-        <li>
             <a href="<?= base_url('pages/verifikasi/index.php') ?>" class="<?= $current_dir == 'verifikasi' ? 'active' : '' ?>">
-                <i class="fas fa-check-double"></i> <span class="menu-text">Verifikasi Kelayakan</span>
+                <i class="fas fa-check-double"></i> <span class="menu-text">Verifikasi & Akurasi</span>
             </a>
         </li>
         

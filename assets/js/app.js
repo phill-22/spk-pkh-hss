@@ -10,16 +10,6 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // Confirm Delete
-    const deleteForms = document.querySelectorAll('.delete-form');
-    deleteForms.forEach(form => {
-        form.addEventListener('submit', function(e) {
-            e.preventDefault();
-            if (confirm('Apakah Anda yakin ingin menghapus data ini?')) {
-                this.submit();
-            }
-        });
-    });
 
     // Auto dismiss success and danger alerts
     const alerts = document.querySelectorAll('.alert-success, .alert-danger');

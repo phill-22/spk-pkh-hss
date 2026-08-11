@@ -65,7 +65,7 @@ class Laporan {
      */
     public function getDataLaporanEvaluasi($periodeId) {
         return $this->db->query(
-            "SELECT * FROM evaluasi WHERE periode_id = ? ORDER BY metode ASC",
+            "SELECT * FROM evaluasi WHERE periode_id = ?",
             [$periodeId]
         )->fetchAll();
     }
@@ -75,7 +75,7 @@ class Laporan {
      */
     public function getDataBeritaAcara($periodeId) {
         $disetujui = $this->db->query(
-            "SELECT a.nama_kk, a.nik, a.alamat, v.catatan, v.verified_at, u.nama_lengkap as verifikator
+            "SELECT a.nama_kk, a.nik, a.alamat, a.wilayah, a.desa, v.catatan, v.verified_at, u.nama_lengkap as verifikator
              FROM verifikasi v
              JOIN alternatif a ON v.alternatif_id = a.id
              LEFT JOIN users u ON v.verified_by = u.id
@@ -458,9 +458,9 @@ class Laporan {
         if (empty($evaluasi)) {
             $html .= '<p style="text-align:center; color: #888;">Belum ada data evaluasi untuk periode ini.</p>';
         } else {
-            $html .= '<table class="data"><thead><tr><th>Metode SPK</th><th>Exact Match (%)</th><th>Top-N Match (%)</th><th>Tanggal Kalkulasi</th></tr></thead><tbody>';
+            $html .= '<table class="data"><thead><tr><th>Metode SPK</th><th>Top-N Match (%)</th><th>Tanggal Kalkulasi</th></tr></thead><tbody>';
             foreach ($evaluasi as $e) {
-                $html .= '<tr><td class="center"><strong>' . $e['metode'] . '</strong></td><td class="center">' . number_format($e['exact_match_pct'], 2) . '%</td><td class="center">' . number_format($e['top_n_match_pct'], 2) . '%</td><td class="center">' . date('d/m/Y H:i', strtotime($e['calculated_at'])) . '</td></tr>';
+                $html .= '<tr><td class="center"><strong>Borda (Sistem Akhir)</strong></td><td class="center">' . number_format($e['top_n_match_pct'], 2) . '%</td><td class="center">' . date('d/m/Y H:i', strtotime($e['calculated_at'])) . '</td></tr>';
             }
             $html .= '</tbody></table>';
         }
@@ -469,25 +469,25 @@ class Laporan {
         
         $komparasiData = $this->db->query(
             "SELECT a.nama_kk, a.nik, 
-                    dm.ranking_manual as final_rank,
+                    ha.ranking as final_rank,
                     s.ranking as saw_rank, 
                     v.ranking as vikor_rank,
-                    ABS(s.ranking - dm.ranking_manual) as selisih_saw_manual,
-                    ABS(v.ranking - dm.ranking_manual) as selisih_vikor_manual,
+                    ABS(s.ranking - ha.ranking) as selisih_saw_manual,
+                    ABS(v.ranking - ha.ranking) as selisih_vikor_manual,
                     ABS(s.ranking - v.ranking) as selisih_saw_vikor
              FROM alternatif a
-             LEFT JOIN data_manual dm ON a.id = dm.alternatif_id AND dm.periode_id = a.periode_id
+             LEFT JOIN hasil_akhir ha ON a.id = ha.alternatif_id AND ha.periode_id = a.periode_id
              LEFT JOIN hasil_saw s ON a.id = s.alternatif_id AND s.periode_id = a.periode_id
              LEFT JOIN hasil_vikor v ON a.id = v.alternatif_id AND v.periode_id = a.periode_id
              WHERE a.periode_id = ?
-             ORDER BY dm.ranking_manual ASC, v.ranking ASC",
+             ORDER BY ha.ranking ASC, v.ranking ASC",
             [$periodeId]
         )->fetchAll();
 
         if (empty($komparasiData)) {
             $html .= '<p>Tidak ada data komparasi yang dapat ditampilkan.</p>';
         } else {
-            $html .= '<table class="data"><thead><tr><th rowspan="2" style="vertical-align:middle;">No</th><th rowspan="2" style="vertical-align:middle;">NIK</th><th rowspan="2" style="vertical-align:middle;">Nama Kepala Keluarga</th><th rowspan="2" style="vertical-align:middle;">Manual Rank</th><th colspan="2" class="center">Metode SAW</th><th colspan="2" class="center">Metode VIKOR</th><th rowspan="2" style="vertical-align:middle;">Selisih<br>SAW vs VIKOR</th></tr><tr><th>Rank SAW</th><th>Selisih<br>vs Manual</th><th>Rank VIKOR</th><th>Selisih<br>vs Manual</th></tr></thead><tbody>';
+            $html .= '<table class="data"><thead><tr><th rowspan="2" style="vertical-align:middle;">No</th><th rowspan="2" style="vertical-align:middle;">NIK</th><th rowspan="2" style="vertical-align:middle;">Nama Kepala Keluarga</th><th rowspan="2" style="vertical-align:middle;">Rank Borda</th><th colspan="2" class="center">Metode SAW</th><th colspan="2" class="center">Metode VIKOR</th><th rowspan="2" style="vertical-align:middle;">Selisih<br>SAW vs VIKOR</th></tr><tr><th>Rank SAW</th><th>Selisih<br>vs Borda</th><th>Rank VIKOR</th><th>Selisih<br>vs Borda</th></tr></thead><tbody>';
             $no = 1;
             foreach ($komparasiData as $d) {
                 $html .= '<tr><td class="center">' . $no++ . '</td><td class="center">' . htmlspecialchars($d['nik']) . '</td><td>' . htmlspecialchars($d['nama_kk']) . '</td><td class="center" style="background:#FFFBEB;"><strong>' . ($d['final_rank'] ?? '-') . '</strong></td><td class="center">' . ($d['saw_rank'] ?? '-') . '</td><td class="center">' . ($d['selisih_saw_manual'] ?? '-') . '</td><td class="center">' . ($d['vikor_rank'] ?? '-') . '</td><td class="center">' . ($d['selisih_vikor_manual'] ?? '-') . '</td><td class="center" style="background:#F9FAFB;">' . ($d['selisih_saw_vikor'] ?? '-') . '</td></tr>';
@@ -509,7 +509,7 @@ class Laporan {
         $html .= $this->getKopSurat($periodeInfo);
 
         $html .= '<div class="judul-laporan">';
-        $html .= '<h3>BERITA ACARA</h3>';
+        $html .= '<h3>LAPORAN BERITA ACARA REKOMENDASI</h3>';
         $html .= '<p>Penetapan Calon Penerima Program Keluarga Harapan (PKH)</p>';
         $html .= '<p>Periode: ' . $bulanNama . ' ' . $periodeInfo['tahun'] . '</p>';
         $html .= '</div>';
@@ -536,10 +536,10 @@ class Laporan {
             $html .= '<div style="page-break-before: always;"></div>'; // Lampiran di halaman berikutnya
             $html .= '<h4>LAMPIRAN BERITA ACARA</h4>';
             $html .= '<p><strong>Daftar Penerima yang Disetujui:</strong></p>';
-            $html .= '<table class="data"><thead><tr><th>No</th><th>NIK</th><th>Nama Kepala Keluarga</th><th>Alamat</th></tr></thead><tbody>';
+            $html .= '<table class="data"><thead><tr><th>No</th><th>NIK</th><th>Nama Kepala Keluarga</th><th>Kecamatan</th><th>Desa</th><th>Alamat</th></tr></thead><tbody>';
             $no = 1;
             foreach ($data['disetujui'] as $d) {
-                $html .= '<tr><td class="center">' . $no++ . '</td><td class="center">' . htmlspecialchars($d['nik']) . '</td><td>' . htmlspecialchars($d['nama_kk']) . '</td><td>' . htmlspecialchars($d['alamat']) . '</td></tr>';
+                $html .= '<tr><td class="center">' . $no++ . '</td><td class="center">' . htmlspecialchars($d['nik']) . '</td><td>' . htmlspecialchars($d['nama_kk']) . '</td><td>' . htmlspecialchars($d['wilayah']) . '</td><td>' . htmlspecialchars($d['desa']) . '</td><td>' . htmlspecialchars($d['alamat']) . '</td></tr>';
             }
             $html .= '</tbody></table>';
         }
@@ -793,7 +793,7 @@ class Laporan {
     public function generateLaporanNilaiMentah($periodeId) {
         $periodeInfo = $this->getPeriodeInfo($periodeId);
         $data = $this->getDataMatriksAwal($periodeId);
-        $html = $this->getBaseHtml($periodeInfo, 'LAPORAN LAPANGAN');
+        $html = $this->getBaseHtml($periodeInfo, 'LAPORAN NILAI CALON PENERIMA');
         
         $html .= '<table class="data"><thead><tr><th style="vertical-align:middle; width:30px;">No</th><th style="vertical-align:middle; width:20%;">Nama Kepala Keluarga</th>';
         foreach ($data['kriteria'] as $k) {
@@ -822,7 +822,7 @@ class Laporan {
     public function generateLaporanMatriksKonversi($periodeId) {
         $periodeInfo = $this->getPeriodeInfo($periodeId);
         $data = $this->getDataMatriksAwal($periodeId);
-        $html = $this->getBaseHtml($periodeInfo, 'LAPORAN HASIL KONVERSI NILAI (MATRIKS KEPUTUSAN)');
+        $html = $this->getBaseHtml($periodeInfo, 'LAPORAN KONVERSI NILAI CALON PENERIMA');
         
         $html .= '<table class="data"><thead><tr><th rowspan="2" style="vertical-align:middle;">No</th><th rowspan="2" style="vertical-align:middle; width:20%;">Nama Kepala Keluarga</th>';
         foreach ($data['kriteria'] as $k) {
@@ -1016,16 +1016,9 @@ class Laporan {
         // Fetch data for Chart 2: Evaluasi (SAW vs VIKOR)
         $evalData = $this->getDataLaporanEvaluasi($periodeId);
         
-        $sawExact = 0; $sawTop = 0;
-        $vikorExact = 0; $vikorTop = 0;
+        $bordaTop = 0;
         foreach($evalData as $e) {
-            if ($e['metode'] === 'SAW') {
-                $sawExact = (float)$e['exact_match_pct'];
-                $sawTop = (float)$e['top_n_match_pct'];
-            } else if ($e['metode'] === 'VIKOR') {
-                $vikorExact = (float)$e['exact_match_pct'];
-                $vikorTop = (float)$e['top_n_match_pct'];
-            }
+            $bordaTop = (float)$e['top_n_match_pct'];
         }
 
         $html .= '<style>
@@ -1044,7 +1037,7 @@ class Laporan {
         
         // Canvas for Bar Chart
         $html .= '<div class="chart-container">
-                    <h4 style="margin-bottom: 15px;">Akurasi Ranking (SAW vs VIKOR) terhadap Ground Truth</h4>
+                    <h4 style="margin-bottom: 15px;">Akurasi Ranking Borda (Sistem Akhir)</h4>
                     <canvas id="akurasiChart" width="400" height="400"></canvas>
                   </div>';
         
@@ -1072,17 +1065,12 @@ class Laporan {
                 new Chart(ctx2, {
                     type: 'bar',
                     data: {
-                        labels: ['Exact Match (%)', 'Top-N Match (%)'],
+                        labels: ['Top-N Match (%) (Akurasi Kuota)'],
                         datasets: [
                             {
-                                label: 'SAW',
-                                data: [{$sawExact}, {$sawTop}],
-                                backgroundColor: '#3B82F6'
-                            },
-                            {
-                                label: 'VIKOR',
-                                data: [{$vikorExact}, {$vikorTop}],
-                                backgroundColor: '#8B5CF6'
+                                label: 'Borda (Sistem Akhir)',
+                                data: [{$bordaTop}],
+                                backgroundColor: '#10B981'
                             }
                         ]
                     },
@@ -1122,21 +1110,23 @@ class Laporan {
 
     public function generateLaporanPenetapanKuota($periodeId) {
         $periodeInfo = $this->getPeriodeInfo($periodeId);
+        $kuota = (int)($periodeInfo['kuota'] ?? 0);
+        $limitClause = $kuota > 0 ? "LIMIT $kuota" : "";
         
         $data = $this->db->query(
-            "SELECT dm.*, a.nama_kk, a.nik, a.alamat, h.skor_borda
-             FROM data_manual dm
-             JOIN alternatif a ON dm.alternatif_id = a.id
-             LEFT JOIN hasil_akhir h ON a.id = h.alternatif_id AND h.periode_id = a.periode_id
-             WHERE dm.periode_id = ? AND dm.status_kuota = 1
-             ORDER BY dm.ranking_manual ASC",
+            "SELECT a.nama_kk, a.nik, a.alamat, h.skor_borda, h.ranking
+             FROM hasil_akhir h
+             JOIN alternatif a ON h.alternatif_id = a.id
+             WHERE h.periode_id = ?
+             ORDER BY h.ranking ASC
+             $limitClause",
             [$periodeId]
         )->fetchAll();
 
-        $html = $this->getBaseHtml($periodeInfo, 'LAPORAN PENETAPAN KUOTA');
+        $html = $this->getBaseHtml($periodeInfo, 'LAPORAN REKOMENDASI SISTEM');
         
-        $html .= '<p>Daftar berikut adalah usulan calon penerima bantuan yang <strong>MASUK KUOTA</strong> berdasarkan rekomendasi perankingan integrasi (Borda).</p>';
-        $html .= '<p>Total Usulan Kuota: <strong>' . count($data) . '</strong> keluarga</p>';
+        $html .= '<p>Daftar berikut adalah usulan calon penerima bantuan yang <strong>DIREKOMENDASIKAN</strong> oleh sistem berdasarkan peringkat integrasi (Borda).</p>';
+        $html .= '<p>Total Rekomendasi (Berdasarkan Kuota): <strong>' . count($data) . '</strong> keluarga</p>';
         
         $html .= '<table class="data"><thead>
                     <tr>
@@ -1150,7 +1140,7 @@ class Laporan {
         
         foreach ($data as $d) {
             $html .= '<tr>
-                        <td class="center" style="font-weight:bold; background:#FFFBEB;">' . $d['ranking_manual'] . '</td>
+                        <td class="center" style="font-weight:bold; background:#FFFBEB;">' . ($d['ranking'] ?? '-') . '</td>
                         <td class="center">' . htmlspecialchars($d['nik']) . '</td>
                         <td>' . htmlspecialchars($d['nama_kk']) . '</td>
                         <td>' . htmlspecialchars($d['alamat']) . '</td>

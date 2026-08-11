@@ -71,7 +71,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </div>
 </div>
 
-<div class="card" style="max-width: 600px;">
+<div class="card">
     <div class="card-header">
         <h3 class="card-title"><?= $isEdit ? 'Edit' : 'Form Buat' ?> Periode</h3>
         <a href="index.php" class="btn btn-sm btn-primary"><i class="fas fa-arrow-left"></i> Kembali</a>

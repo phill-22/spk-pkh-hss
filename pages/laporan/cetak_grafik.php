@@ -33,7 +33,7 @@ $html .= $kopSurat;
 $html .= '<h3 style="text-align:center; font-family:Arial, sans-serif; text-decoration:underline; margin-top:20px; font-size:16pt; font-weight:bold;">LAPORAN GRAFIK STATISTIK</h3>';
 
 if ($type === 'grafik_tren') {
-    $title = "Laporan Tren Calon Penerima Bantuan";
+    $title = "Laporan Grafik Jumlah Calon dan Kouta";
     $tahun = $_GET['tahun'] ?? date('Y');
     
     $trendDataRaw = $db->query("
@@ -56,7 +56,7 @@ if ($type === 'grafik_tren') {
 
     $html .= "
         <div style='text-align:center; margin-bottom: 20px;'>
-            <h3>Laporan Tren Jumlah Pendaftar Calon Penerima (Tahun $tahun)</h3>
+            <h3>Laporan Grafik Jumlah Calon dan Kouta (Tahun $tahun)</h3>
             <p>Data historis pergerakan pendaftar PKH setiap bulannya</p>
         </div>
         <div style='width: 80%; margin: 0 auto;'>
@@ -97,7 +97,7 @@ if ($type === 'grafik_tren') {
         });
     ";
 } elseif ($type === 'grafik_distribusi') {
-    $title = "Laporan Distribusi Status Kelayakan";
+    $title = "Laporan Grafik Status Kelayakan";
     if (!$periodeId) die("Periode wajib dipilih!");
     
     $vStats = $db->query("
@@ -120,7 +120,7 @@ if ($type === 'grafik_tren') {
 
     $html .= "
         <div style='text-align:center; margin-bottom: 20px;'>
-            <h3>Laporan Distribusi Keputusan Kelayakan Penerima PKH</h3>
+            <h3>Laporan Grafik Status Kelayakan Penerima PKH</h3>
             <p>$periodeNama</p>
         </div>
         <div style='width: 50%; margin: 0 auto; min-height: 400px;'>
@@ -161,7 +161,7 @@ if ($type === 'grafik_tren') {
         });
     ";
 } elseif ($type === 'grafik_wilayah') {
-    $title = "Laporan Komposisi Kuota per Wilayah";
+    $title = "Laporan Grafik Komposisi Kouta Wilayah";
     if (!$periodeId) die("Periode wajib dipilih!");
     
     $data = $db->query("
@@ -187,7 +187,7 @@ if ($type === 'grafik_tren') {
     
     $html .= "
         <div style='text-align:center; margin-bottom: 20px;'>
-            <h3>Laporan Pemetaan Wilayah Penerima Bantuan</h3>
+            <h3>Laporan Grafik Komposisi Kouta Wilayah Penerima Bantuan</h3>
             <p>$periodeNama (Berdasarkan Status Kelayakan: Disetujui)</p>
         </div>
         <div style='width: 70%; margin: 0 auto; min-height: 400px;'>

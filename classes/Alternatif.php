@@ -174,6 +174,11 @@ class Alternatif {
         while (($row = fgetcsv($handle, 0, ',')) !== false) {
             $rowNum++;
             
+            // Skip empty rows
+            if (empty(array_filter($row))) {
+                continue;
+            }
+            
             if (count($row) < count($requiredCols)) {
                 $result['errors'][] = "Baris $rowNum: Jumlah kolom tidak sesuai.";
                 continue;
@@ -185,6 +190,8 @@ class Alternatif {
             $nama_kk = trim($data['nama_kk'] ?? '');
             $alamat = trim($data['alamat'] ?? '');
             $no_hp = trim($data['no_hp'] ?? '');
+            $wilayah = trim($data['wilayah'] ?? '');
+            $desa = trim($data['desa'] ?? '');
 
             if (empty($nik) || empty($nama_kk) || empty($alamat)) {
                 $result['errors'][] = "Baris $rowNum: NIK, Nama KK, atau Alamat kosong.";
@@ -203,7 +210,9 @@ class Alternatif {
                     'nik' => $nik,
                     'nama_kk' => $nama_kk,
                     'alamat' => $alamat,
-                    'no_hp' => $no_hp
+                    'no_hp' => $no_hp,
+                    'wilayah' => $wilayah,
+                    'desa' => $desa
                 ]);
                 $result['success']++;
             } catch (Exception $e) {

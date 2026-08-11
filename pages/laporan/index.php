@@ -158,7 +158,7 @@ if ($selectedPeriodeId) {
     <div class="report-grid">
         <div class="card report-card">
             <div class="card-header" style="background:#F3F4F6; border-bottom:1px solid #E5E7EB;">
-                <h3 class="card-title" style="color:#374151; font-size:14px; margin:0;">1. Data Calon Penerima Bantuan</h3>
+                <h3 class="card-title" style="color:#374151; font-size:14px; margin:0;">1. Laporan Calon Penerima</h3>
             </div>
             <div class="card-body">
                 <p class="report-desc">Daftar keluarga yang mendaftar sebagai calon penerima (berisi Identitas & Alamat Lengkap).</p>
@@ -167,7 +167,7 @@ if ($selectedPeriodeId) {
         </div>
         <div class="card report-card">
             <div class="card-header" style="background:#F0FDF4; border-bottom:1px solid #BBF7D0;">
-                <h3 class="card-title" style="color:#166534; font-size:14px; margin:0;">2. Nilai Mentah Lapangan (Kondisi)</h3>
+                <h3 class="card-title" style="color:#166534; font-size:14px; margin:0;">2. Laporan Nilai Calon Penerima</h3>
             </div>
             <div class="card-body">
                 <p class="report-desc">Rekapitulasi kondisi ekonomi dan sosial hasil pendataan lapangan oleh petugas.</p>
@@ -176,7 +176,7 @@ if ($selectedPeriodeId) {
         </div>
         <div class="card report-card">
             <div class="card-header" style="background:#ECFEFF; border-bottom:1px solid #A5F3FC;">
-                <h3 class="card-title" style="color:#155E75; font-size:14px; margin:0;">3. Matriks Keputusan Konversi</h3>
+                <h3 class="card-title" style="color:#155E75; font-size:14px; margin:0;">3. Laporan Konversi Nilai Calon Penerima</h3>
             </div>
             <div class="card-body">
                 <p class="report-desc">Konversi nilai kondisi keluarga menjadi skor numerik (bobot matriks) sesuai aturan kriteria.</p>
@@ -192,7 +192,7 @@ if ($selectedPeriodeId) {
     <div class="report-grid">
         <div class="card report-card">
             <div class="card-header" style="background:#FDF2F8; border-bottom:1px solid #FBCFE8;">
-                <h3 class="card-title" style="color:#9D174D; font-size:14px; margin:0;">4. Hasil Perhitungan Metode SAW</h3>
+                <h3 class="card-title" style="color:#9D174D; font-size:14px; margin:0;">4. Laporan Hasil Perhitungan Metode SAW</h3>
             </div>
             <div class="card-body">
                 <p class="report-desc">Matriks Normalisasi (SAW) dan hasil perankingan akhir dengan algoritma Simple Additive Weighting.</p>
@@ -201,7 +201,7 @@ if ($selectedPeriodeId) {
         </div>
         <div class="card report-card">
             <div class="card-header" style="background:#FFF7ED; border-bottom:1px solid #FFEDD5;">
-                <h3 class="card-title" style="color:#C2410C; font-size:14px; margin:0;">5. Hasil Perhitungan Metode VIKOR</h3>
+                <h3 class="card-title" style="color:#C2410C; font-size:14px; margin:0;">5. Laporan Hasil Perhitungan Metode VIKOR</h3>
             </div>
             <div class="card-body">
                 <p class="report-desc">Skor S, R, Indeks Q (VIKOR), serta daftar solusi kompromi dan perankingan akhirnya.</p>
@@ -210,7 +210,7 @@ if ($selectedPeriodeId) {
         </div>
         <div class="card report-card">
             <div class="card-header" style="background:#F5F3FF; border-bottom:1px solid #DDD6FE;">
-                <h3 class="card-title" style="color:#5B21B6; font-size:14px; margin:0;">6. Integrasi Akhir Borda (Rekomendasi)</h3>
+                <h3 class="card-title" style="color:#5B21B6; font-size:14px; margin:0;">6. Laporan Hasil Pergabungan SAW dan VIKOR</h3>
             </div>
             <div class="card-body">
                 <p class="report-desc">Perbandingan SAW vs VIKOR dan skor poin Borda yang menjadi hasil final peringkat rekomendasi sistem.</p>
@@ -226,16 +226,16 @@ if ($selectedPeriodeId) {
     <div class="report-grid">
         <div class="card report-card">
             <div class="card-header" style="background:#FFFBEB; border-bottom:1px solid #FDE68A;">
-                <h3 class="card-title" style="color:#92400E; font-size:14px; margin:0;">7. Penetapan Kuota (Oleh Admin)</h3>
+                <h3 class="card-title" style="color:#92400E; font-size:14px; margin:0;">7. Laporan Rekomendasi Sistem</h3>
             </div>
             <div class="card-body">
-                <p class="report-desc">Daftar Top-N calon yang dipilih masuk ke dalam kuota penerima berdasarkan peringkat Borda.</p>
+                <p class="report-desc">Daftar usulan Top-N calon penerima yang direkomendasikan masuk ke dalam kuota berdasarkan peringkat akhir (Borda).</p>
                 <a href="cetak.php?type=penetapan_kuota&periode_id=<?= $selectedPeriodeId ?>" target="_blank" class="btn btn-sm btn-block" style="background:#D97706; color:white;"><i class="fas fa-print"></i> Cetak PDF</a>
             </div>
         </div>
         <div class="card report-card">
             <div class="card-header" style="background:#EFF6FF; border-bottom:1px solid #BFDBFE;">
-                <h3 class="card-title" style="color:#1E40AF; font-size:14px; margin:0;">8. Berita Acara Kelayakan Pimpinan</h3>
+                <h3 class="card-title" style="color:#1E40AF; font-size:14px; margin:0;">8. Laporan Berita Acara Rekomendasi</h3>
             </div>
             <div class="card-body">
                 <p class="report-desc">Surat keputusan (SK) daftar penerima PKH yang dinyatakan <strong>DISETUJUI (Layak)</strong> oleh Pimpinan.</p>
@@ -251,7 +251,7 @@ if ($selectedPeriodeId) {
     <div class="report-grid">
         <div class="card report-card">
             <div class="card-header" style="background:#FEF2F2; border-bottom:1px solid #FECACA;">
-                <h3 class="card-title" style="color:#991B1B; font-size:14px; margin:0;">9. Tren Jumlah Calon & Kuota</h3>
+                <h3 class="card-title" style="color:#991B1B; font-size:14px; margin:0;">9. Laporan Grafik Jumlah Calon dan Kouta</h3>
             </div>
             <div class="card-body">
                 <p class="report-desc">Visualisasi berbentuk grafik tren jumlah usulan calon vs kuota yang terpenuhi secara historis.</p>
@@ -260,7 +260,7 @@ if ($selectedPeriodeId) {
         </div>
         <div class="card report-card">
             <div class="card-header" style="background:#F0FDF4; border-bottom:1px solid #BBF7D0;">
-                <h3 class="card-title" style="color:#166534; font-size:14px; margin:0;">10. Distribusi Status Kelayakan</h3>
+                <h3 class="card-title" style="color:#166534; font-size:14px; margin:0;">10. Laporan Grafik Status Kelayakan</h3>
             </div>
             <div class="card-body">
                 <p class="report-desc">Grafik persentase yang Disetujui, Ditolak, dan Survei Ulang dari seluruh pendaftar di periode ini.</p>
@@ -269,7 +269,7 @@ if ($selectedPeriodeId) {
         </div>
         <div class="card report-card">
             <div class="card-header" style="background:#EEF2FF; border-bottom:1px solid #C7D2FE;">
-                <h3 class="card-title" style="color:#4338CA; font-size:14px; margin:0;">11. Komposisi Kuota per Wilayah</h3>
+                <h3 class="card-title" style="color:#4338CA; font-size:14px; margin:0;">11. Laporan Grafik Komposisi Kouta Wilayah</h3>
             </div>
             <div class="card-body">
                 <p class="report-desc">Laporan pemetaan grafik sebaran penerima bantuan yang disetujui di tiap kecamatan/desa.</p>

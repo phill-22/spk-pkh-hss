@@ -588,7 +588,7 @@ a:hover { color: var(--primary-dark); }
 .widget-info h2 { color: var(--text-dark); font-size: 28px; font-weight: 700; margin: 0; }
 
 /* --- PAGE HEADER --- */
-.page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; }
+.page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; flex-wrap: wrap; gap: 15px; }
 .page-title { font-size: 24px; font-weight: 700; color: var(--text-dark); margin: 0; display: flex; align-items: center; gap: 10px; }
 .page-subtitle { color: var(--text-muted); margin: 5px 0 0 0; font-size: 14px; }
 .page-actions { display: flex; gap: 10px; }

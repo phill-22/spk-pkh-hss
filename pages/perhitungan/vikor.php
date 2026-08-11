@@ -283,20 +283,20 @@ $isReadOnly = ($role === 'pimpinan' || $isArsip);
             <hr style="margin: 15px 0;">
             
             <?php if ($result['kondisi'] && $result['kondisi']['c1_passed'] && $result['kondisi']['c2_passed']): ?>
-                <div class="alert alert-success" style="margin-bottom: 0;">
-                    <i class="fas fa-check-circle" style="font-size: 20px; float: left; margin-right: 15px; margin-top: 3px;"></i>
-                    <div>
-                        <strong style="font-size: 15px;">Solusi Kompromi Tunggal Sah!</strong><br>
+                  <div style="padding: 15px; background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; border-radius: 4px; margin-bottom: 0;">
+                      <i class="fas fa-check-circle" style="font-size: 20px; float: left; margin-right: 15px; margin-top: 3px;"></i>
+                      <div>
+                          <strong style="font-size: 15px;">Solusi Kompromi Tunggal Sah!</strong><br>
                         Karena syarat <strong>C1 (Keunggulan Meyakinkan)</strong> dan <strong>C2 (Stabilitas Keputusan)</strong> telah terpenuhi seluruhnya, maka calon penerima atas nama <strong><?= htmlspecialchars($terbaik['alternatif']['nama_kk']) ?></strong> dinyatakan sah secara mutlak sebagai rekomendasi penerima prioritas tertinggi tanpa ada tandingan yang setara.
                     </div>
                 </div>
-            <?php elseif ($result['kondisi']): 
-                $runnerUp = isset($result['hasil'][1]) ? htmlspecialchars($result['hasil'][1]['alternatif']['nama_kk']) : '';
-            ?>
-                <div class="alert alert-warning" style="margin-bottom: 0;">
-                    <i class="fas fa-exclamation-circle" style="font-size: 20px; float: left; margin-right: 15px; margin-top: 3px;"></i>
-                    <div>
-                        <strong style="font-size: 15px;">Terdapat Sekumpulan Solusi Kompromi (Setara)</strong><br>
+              <?php elseif ($result['kondisi']): 
+                  $runnerUp = isset($result['hasil'][1]) ? htmlspecialchars($result['hasil'][1]['alternatif']['nama_kk']) : '';
+              ?>
+                  <div style="padding: 15px; background-color: #fff3cd; color: #856404; border: 1px solid #ffeeba; border-radius: 4px; margin-bottom: 0;">
+                      <i class="fas fa-exclamation-circle" style="font-size: 20px; float: left; margin-right: 15px; margin-top: 3px;"></i>
+                      <div>
+                          <strong style="font-size: 15px;">Terdapat Sekumpulan Solusi Kompromi (Setara)</strong><br>
                         Meskipun <strong><?= htmlspecialchars($terbaik['alternatif']['nama_kk']) ?></strong> menduduki peringkat pertama, namun terdapat kegagalan pada evaluasi Syarat Kompromi 
                         (<?= !$result['kondisi']['c1_passed'] ? 'C1' : '' ?><?= (!$result['kondisi']['c1_passed'] && !$result['kondisi']['c2_passed']) ? ' dan ' : '' ?><?= !$result['kondisi']['c2_passed'] ? 'C2' : '' ?>). 
                         Secara akademis, VIKOR merekomendasikan peringkat pertama (<?= htmlspecialchars($terbaik['alternatif']['nama_kk']) ?>) 
